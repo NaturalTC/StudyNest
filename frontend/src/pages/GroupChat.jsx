@@ -1,63 +1,29 @@
 import { useState, useEffect, useRef } from 'react'
 import { useParams } from 'react-router-dom'
 import { Client } from '@stomp/stompjs'
-import AppHeader from '../components/AppHeader'
+import { SendHorizontal, Smile, Sparkles, BellPlus, PanelRight, X } from 'lucide-react'
+import AppShell from '../components/AppShell'
 import ChatMessage from '../components/ChatMessage'
 import MembersSidebar from '../components/MembersSidebar'
 import ScheduleEventModal from '../components/ScheduleEventModal'
+import GroupThumb from '../components/GroupThumb'
+import { Spinner } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
 import { useNotifications } from '../context/NotificationContext'
 import api from '../api/axios'
-import campusPhoto from '../assets/WSUCampusStock2013_063-L.jpg'
 
-function getCourseGradient(courseCode) {
-  const prefix = (courseCode ?? '').split(' ')[0].toUpperCase()
-  if (prefix.startsWith('CAIS') || prefix.startsWith('CIS') || prefix.startsWith('CS'))
-    return 'from-blue-500 to-indigo-700'
-  if (prefix.startsWith('MATH') || prefix.startsWith('STAT'))
-    return 'from-violet-500 to-purple-700'
-  if (prefix.startsWith('BIOL') || prefix.startsWith('CHEM') || prefix.startsWith('PHYS') || prefix.startsWith('ENVS'))
-    return 'from-emerald-500 to-teal-700'
-  if (prefix.startsWith('PSYC') || prefix.startsWith('SOCI') || prefix.startsWith('ANTH'))
-    return 'from-orange-500 to-amber-600'
-  if (prefix.startsWith('HIST') || prefix.startsWith('ENGL') || prefix.startsWith('PHIL') || prefix.startsWith('LITR'))
-    return 'from-rose-500 to-red-700'
-  if (prefix.startsWith('BUSN') || prefix.startsWith('ACCT') || prefix.startsWith('MGMT') || prefix.startsWith('MKTG'))
-    return 'from-cyan-600 to-blue-700'
-  if (prefix.startsWith('NURS') || prefix.startsWith('HLTH'))
-    return 'from-teal-500 to-cyan-600'
-  if (prefix.startsWith('CRJU') || prefix.startsWith('POLI'))
-    return 'from-slate-500 to-gray-700'
-  if (prefix.startsWith('COMM') || prefix.startsWith('JOUR'))
-    return 'from-pink-500 to-rose-600'
-  if (prefix.startsWith('EDUC'))
-    return 'from-amber-500 to-yellow-600'
-  return 'from-wsu-navy to-blue-900'
-}
-
+// "3:04 PM" today, "Yesterday, 3:04 PM", otherwise "Mar 4, 3:04 PM"
 function formatTime(isoStr) {
   const d    = isoStr ? new Date(isoStr) : new Date()
-  const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 
   const today     = new Date(); today.setHours(0, 0, 0, 0)
   const yesterday = new Date(today); yesterday.setDate(yesterday.getDate() - 1)
   const dDay      = new Date(d);    dDay.setHours(0, 0, 0, 0)
 
-  if (dDay.getTime() === today.getTime())     return `Today · ${time}`
-  if (dDay.getTime() === yesterday.getTime()) return `Yesterday · ${time}`
-  return d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ` · ${time}`
-}
-
-function EmojiPickerIcon() {
-  return (
-    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <circle cx="11" cy="13" r="8" strokeWidth={1.5} />
-      <circle cx="8.5" cy="11.5" r="0.75" fill="currentColor" stroke="none" />
-      <circle cx="13.5" cy="11.5" r="0.75" fill="currentColor" stroke="none" />
-      <path strokeLinecap="round" strokeWidth={1.5} d="M8.5 15.5c.5 1 1.5 1.5 2.5 1.5s2-.5 2.5-1.5" />
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M20 3v4M18 5h4" />
-    </svg>
-  )
+  if (dDay.getTime() === today.getTime())     return time
+  if (dDay.getTime() === yesterday.getTime()) return `Yesterday, ${time}`
+  return `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })}, ${time}`
 }
 
 const QUICK_EMOJIS = ['👍', '😂', '🔥']
@@ -237,240 +203,156 @@ function GroupChat() {
   }
 
   const courseCode   = group?.course?.courseCode ?? ''
-  const courseLetter = courseCode.split(' ')[0]?.charAt(0) ?? 'G'
   const memberCount  = group?.members?.length ?? 0
+  const picByName    = Object.fromEntries((group?.members ?? []).map(m => [m.name, m.profilePicURL]))
 
   return (
-    <div
-      className="flex flex-col min-h-screen bg-cover bg-center bg-fixed transition-colors duration-300"
-      style={{ backgroundImage: `url(${campusPhoto})` }}
-    >
-      <AppHeader />
+    <AppShell bleed>
+      <div className="flex h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] lg:h-dvh">
 
-      <main className="flex-1 pt-20 pb-0 max-w-7xl mx-auto w-full px-4 md:px-6">
-        <div className="flex gap-6 h-[calc(100vh-5rem)] py-4">
-
-          {/* ── Chat Area ─────────────────────────────────────── */}
-          <div className="flex-1 flex flex-col bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden min-w-0">
-
-            {/* Chat Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-800">
-              <div className="flex items-center gap-4">
-                <button
-                  onClick={() => setSidebarOpen(!sidebarOpen)}
-                  className="lg:hidden w-8 h-8 flex items-center justify-center rounded-lg hover:bg-wsu-mist dark:hover:bg-gray-800 transition-colors"
-                >
-                  <svg className="w-5 h-5 text-wsu-navy dark:text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-                  </svg>
-                </button>
-
-                <div className={`w-10 h-10 bg-gradient-to-br ${getCourseGradient(courseCode)} rounded-xl flex items-center justify-center text-white font-bold text-sm flex-shrink-0`}>
-                  {courseLetter}
-                </div>
-                <div>
-                  <h1 className="font-display text-lg text-wsu-navy dark:text-white leading-tight">
-                    {group?.name ?? 'Loading...'}
-                  </h1>
-                  <div className="flex items-center gap-2">
-                    <span className={`w-2 h-2 rounded-full ${connected ? 'bg-green-500' : 'bg-gray-400'}`} />
-                    <span className="text-xs text-wsu-slate dark:text-gray-400">
-                      {memberCount} member{memberCount !== 1 ? 's' : ''} · {courseCode}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => setScheduleOpen(true)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 text-xs font-semibold hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors"
-                >
-                  <span>📅</span>
-                  <span className="hidden sm:inline">Schedule</span>
-                </button>
-
-                <button
-                  onClick={() => setAiOpen(p => !p)}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold transition-colors ${
-                    aiOpen
-                      ? 'border-violet-300 dark:border-violet-700 bg-violet-100 dark:bg-violet-900/40 text-violet-700 dark:text-violet-300'
-                      : 'border-violet-200 dark:border-violet-800 bg-violet-50 dark:bg-violet-900/20 text-violet-700 dark:text-violet-400 hover:bg-violet-100 dark:hover:bg-violet-900/40'
-                  }`}
-                >
-                  <span className="hidden sm:inline">Ask AI</span>
-                </button>
-
-                <div className={`flex items-center gap-2 px-3 py-1.5 rounded-full border ${
-                  connected
-                    ? 'bg-green-50 dark:bg-green-900/20 border-green-100 dark:border-green-800'
-                    : 'bg-gray-50 dark:bg-gray-800 border-gray-200 dark:border-gray-700'
-                }`}>
-                  <span className={`w-2 h-2 rounded-full ${connected ? 'bg-green-500 animate-pulse' : 'bg-gray-400'}`} />
-                  <span className={`text-xs font-semibold ${connected ? 'text-green-700 dark:text-green-400' : 'text-gray-500 dark:text-gray-400'}`}>
-                    {connected ? 'Live' : 'Connecting...'}
-                  </span>
-                </div>
+        {/* ── Thread ── */}
+        <section className="flex min-w-0 flex-1 flex-col bg-paper">
+          <header className="flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3 sm:px-6">
+            <div className="flex min-w-0 items-center gap-3">
+              {group && <GroupThumb group={group} size="h-10 w-10" />}
+              <div className="min-w-0">
+                <h1 className="truncate text-base font-bold text-ink">{group?.name ?? 'Loading…'}</h1>
+                <p className="flex items-center gap-1.5 truncate text-xs text-muted">
+                  <span className={`h-2 w-2 flex-shrink-0 rounded-full ${connected ? 'bg-good' : 'bg-line'}`} aria-hidden="true" />
+                  <span className="mr-1">{connected ? 'Live' : 'Connecting'}</span>
+                  <span>{courseCode}, {memberCount} {memberCount === 1 ? 'member' : 'members'}</span>
+                </p>
               </div>
             </div>
 
-            {/* Messages Area */}
-            <div className="flex-1 overflow-y-auto px-6 py-4 space-y-1 bg-wsu-chalk dark:bg-gray-900">
-              {loading ? (
-                <div className="flex justify-center py-12">
-                  <div className="animate-spin w-6 h-6 border-4 border-blue-700 border-t-transparent rounded-full" />
-                </div>
-              ) : (
-                messages.map(message => (
-                  <ChatMessage
-                    key={message.id}
-                    message={message}
-                    isOwn={message.sender === profile?.name}
-                  />
-                ))
-              )}
-              <div ref={messagesEndRef} />
+            <div className="flex flex-shrink-0 items-center gap-1">
+              <button onClick={() => setScheduleOpen(true)} className="btn-ghost btn-sm" aria-label="Add a reminder">
+                <BellPlus className="h-4 w-4" /><span className="hidden sm:inline">Reminder</span>
+              </button>
+              <button onClick={() => setAiOpen(p => !p)} aria-pressed={aiOpen}
+                className={`btn-sm btn ${aiOpen ? 'bg-lamp-soft text-lamp' : 'text-muted hover:bg-sunken hover:text-ink'}`}>
+                <Sparkles className="h-4 w-4" /><span className="hidden sm:inline">Ask AI</span>
+              </button>
+              <button onClick={() => setSidebarOpen(true)} className="btn-ghost btn-sm xl:hidden" aria-label="Show members and details">
+                <PanelRight className="h-4 w-4" />
+              </button>
             </div>
+          </header>
 
-            {/* Input Area */}
-            <div className="px-6 py-4 border-t border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-800">
-              <form onSubmit={handleSendMessage} className="flex gap-3 items-end">
-                <textarea
-                  ref={inputRef}
-                  rows={1}
-                  value={input}
-                  onChange={e => {
-                    setInput(e.target.value)
-                    e.target.style.height = 'auto'
-                    const next = e.target.scrollHeight
-                    e.target.style.height = `${Math.min(next, 160)}px`
-                    e.target.style.overflowY = next > 160 ? 'auto' : 'hidden'
-                  }}
-                  onKeyDown={handleKeyDown}
-                  placeholder={connected ? 'Message your group...' : 'Connecting to chat...'}
-                  disabled={!connected}
-                  className="form-input resize-none disabled:opacity-60 disabled:cursor-not-allowed flex-1 min-w-0 h-12 !py-2.5 overflow-hidden"
-                />
-                <div className="relative flex-shrink-0 h-12" ref={emojiRef}>
-                  <button
-                    type="button"
-                    onClick={() => setEmojiOpen(p => !p)}
-                    disabled={!connected}
-                    className="px-3 h-12 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 hover:bg-wsu-mist dark:hover:bg-gray-700 text-wsu-slate dark:text-gray-300 transition-all duration-200 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
-                    aria-label="Send emoji"
-                  >
-                    <EmojiPickerIcon />
-                  </button>
-                  {emojiOpen && (
-                    <div className="absolute bottom-full mb-2 right-0 flex gap-1 bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-xl shadow-lg p-2">
-                      {QUICK_EMOJIS.map(emoji => (
-                        <button
-                          key={emoji}
-                          type="button"
-                          onClick={() => handleEmojiSend(emoji)}
-                          className="text-xl p-1.5 rounded-lg hover:bg-wsu-mist dark:hover:bg-gray-700 transition-colors"
-                        >
-                          {emoji}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-                <button
-                  type="submit"
-                  disabled={!input.trim() || !connected}
-                  className="bg-blue-700 hover:bg-blue-800 text-white px-5 h-12 rounded-lg font-semibold transition-all duration-200 shadow-md disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 flex-shrink-0"
-                >
-                  <span className="flex items-center gap-2 -translate-x-1">
-                    <svg className="w-4 h-4 -rotate-45 -translate-y-px" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
-                    </svg>
-                    <span className="hidden sm:inline leading-none">Send</span>
-                  </span>
-                </button>
-              </form>
-
-              <p className="text-xs text-gray-400 dark:text-gray-500 mt-2 text-center">
-                Press <kbd className="bg-gray-100 dark:bg-gray-700 px-1 rounded text-gray-500 dark:text-gray-400">Enter</kbd> to send ·{' '}
-                <kbd className="bg-gray-100 dark:bg-gray-700 px-1 rounded text-gray-500 dark:text-gray-400">Shift+Enter</kbd> for new line
-              </p>
-            </div>
-
-            {/* AI Input Panel */}
-            {aiOpen && (
-              <div className="px-6 py-3 border-t border-violet-100 dark:border-violet-900/30 bg-violet-50/60 dark:bg-violet-950/20">
-                <form onSubmit={handleAskAi} className="flex gap-3 items-center">
-                  <input
-                    type="text"
-                    value={aiInput}
-                    onChange={e => setAiInput(e.target.value)}
-                    placeholder="Ask the AI a study question..."
-                    disabled={aiLoading || !connected}
-                    className="form-input flex-1 min-w-0 h-10 !py-2 text-sm disabled:opacity-60 disabled:cursor-not-allowed"
-                  />
-                  <button
-                    type="submit"
-                    disabled={!aiInput.trim() || aiLoading || !connected}
-                    className="flex-shrink-0 flex items-center justify-center gap-1.5 px-4 h-10 bg-violet-600 hover:bg-violet-700 text-white rounded-lg text-sm font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed min-w-[72px]"
-                  >
-                    {aiLoading
-                      ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      : 'Ask AI'}
-                  </button>
-                </form>
+          {/* Messages */}
+          <div className="flex-1 overflow-y-auto scroll-thin px-4 py-5 sm:px-6" aria-live="polite">
+            {loading ? (
+              <div className="flex justify-center py-12"><Spinner /></div>
+            ) : (
+              <div className="mx-auto max-w-3xl">
+                {messages.map((message, i) => {
+                  const prev = messages[i - 1]
+                  return (
+                    <ChatMessage
+                      key={message.id}
+                      message={message}
+                      isOwn={message.sender === profile?.name}
+                      avatarSrc={picByName[message.sender]}
+                      grouped={prev && prev.sender === message.sender && prev.sender !== 'system'}
+                    />
+                  )
+                })}
               </div>
             )}
+            <div ref={messagesEndRef} />
           </div>
 
-          {/* ── Desktop Sidebar ────────────────────────────────── */}
-          <div className="hidden lg:block">
-            <MembersSidebar
-              activeGroupId={parsedGroupId}
-              currentGroup={group}
-              members={group?.members ?? []}
-              myGroups={myGroups}
-              onSchedule={() => setScheduleOpen(true)}
-            />
-          </div>
-
-          {/* ── Mobile Sidebar Overlay ─────────────────────────── */}
-          {sidebarOpen && (
-            <div className="lg:hidden fixed inset-0 z-40 flex">
-              <div
-                className="absolute inset-0 bg-black/40 backdrop-blur-sm"
-                onClick={() => setSidebarOpen(false)}
-              />
-              <div className="relative ml-auto w-80 h-full bg-wsu-chalk dark:bg-gray-800 p-4 overflow-y-auto shadow-2xl animate-fade-in">
-                <button
-                  onClick={() => setSidebarOpen(false)}
-                  className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-lg hover:bg-wsu-mist transition-colors text-wsu-slate"
-                >
-                  ×
+          {/* Ask AI */}
+          {aiOpen && (
+            <div className="border-t border-line bg-lamp-soft/40 px-4 py-3 sm:px-6">
+              <form onSubmit={handleAskAi} className="mx-auto flex max-w-3xl items-center gap-2">
+                <Sparkles className="h-4 w-4 flex-shrink-0 text-lamp" />
+                <input type="text" value={aiInput} onChange={e => setAiInput(e.target.value)}
+                  aria-label="Question for the AI study assistant"
+                  placeholder="Ask a study question. The answer posts to the whole group."
+                  disabled={aiLoading || !connected} className="form-input min-w-0 flex-1 py-2" />
+                <button type="submit" disabled={!aiInput.trim() || aiLoading || !connected} className="btn-sm btn bg-lamp text-owl hover:brightness-105 min-w-[4.5rem]">
+                  {aiLoading ? <Spinner className="h-4 w-4" /> : 'Ask'}
                 </button>
-                <div className="mt-8">
-                  <MembersSidebar
-                    activeGroupId={parsedGroupId}
-                    currentGroup={group}
-                    members={group?.members ?? []}
-                    myGroups={myGroups}
-                    onSchedule={() => { setSidebarOpen(false); setScheduleOpen(true) }}
-                  />
-                </div>
-              </div>
+                <button type="button" onClick={() => setAiOpen(false)} className="rounded-md p-1.5 text-muted hover:text-ink" aria-label="Close AI">
+                  <X className="h-4 w-4" />
+                </button>
+              </form>
             </div>
           )}
 
+          {/* Composer */}
+          <div className="border-t border-line bg-surface px-4 py-3 sm:px-6">
+            <form onSubmit={handleSendMessage} className="mx-auto flex max-w-3xl items-end gap-2 rounded-xl border border-line bg-surface p-1.5 focus-within:border-action focus-within:ring-4 focus-within:ring-action/15">
+              <div className="relative" ref={emojiRef}>
+                <button type="button" onClick={() => setEmojiOpen(p => !p)} disabled={!connected}
+                  className="flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-sunken hover:text-ink disabled:opacity-50" aria-label="Quick reactions">
+                  <Smile className="h-5 w-5" />
+                </button>
+                {emojiOpen && (
+                  <div className="absolute bottom-full left-0 mb-2 flex gap-1 panel p-1.5 shadow-pop animate-fade-in">
+                    {QUICK_EMOJIS.map(emoji => (
+                      <button key={emoji} type="button" onClick={() => handleEmojiSend(emoji)} className="rounded-lg p-1.5 text-xl hover:bg-sunken" aria-label={`Send ${emoji}`}>
+                        {emoji}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <textarea
+                ref={inputRef}
+                rows={1}
+                value={input}
+                aria-label={`Message ${group?.name ?? 'group'}`}
+                onChange={e => {
+                  setInput(e.target.value)
+                  e.target.style.height = 'auto'
+                  const next = e.target.scrollHeight
+                  e.target.style.height = `${Math.min(next, 160)}px`
+                  e.target.style.overflowY = next > 160 ? 'auto' : 'hidden'
+                }}
+                onKeyDown={handleKeyDown}
+                placeholder={connected ? `Message ${group?.name ?? 'your group'}` : 'Connecting to chat…'}
+                disabled={!connected}
+                className="min-h-[2.25rem] min-w-0 flex-1 resize-none overflow-hidden bg-transparent px-1 py-1.5 text-sm text-ink placeholder:text-muted/70 focus:outline-none disabled:opacity-60"
+              />
+              <button type="submit" disabled={!input.trim() || !connected}
+                className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-action text-white transition-colors hover:bg-action/90 disabled:bg-sunken disabled:text-muted dark:text-owl" aria-label="Send message">
+                <SendHorizontal className="h-4 w-4" />
+              </button>
+            </form>
+            <p className="mx-auto mt-1.5 hidden max-w-3xl text-2xs text-muted sm:block">Enter to send, Shift + Enter for a new line</p>
+          </div>
+        </section>
+
+        {/* ── Details: desktop ── */}
+        <div className="hidden w-80 flex-shrink-0 border-l border-line bg-surface xl:block">
+          <MembersSidebar activeGroupId={parsedGroupId} currentGroup={group} members={group?.members ?? []}
+            myGroups={myGroups} onSchedule={() => setScheduleOpen(true)} />
         </div>
-      </main>
+
+        {/* ── Details: drawer ── */}
+        {sidebarOpen && (
+          <div className="fixed inset-0 z-50 flex xl:hidden" role="dialog" aria-modal="true" aria-label="Group details">
+            <div className="absolute inset-0 bg-owl/40" onClick={() => setSidebarOpen(false)} />
+            <div className="relative ml-auto flex h-full w-80 max-w-[85vw] flex-col bg-surface shadow-pop animate-fade-in">
+              <button onClick={() => setSidebarOpen(false)} className="absolute right-3 top-3 z-10 rounded-lg p-1.5 text-muted hover:bg-sunken hover:text-ink" aria-label="Close">
+                <X className="h-5 w-5" />
+              </button>
+              <div className="h-full pt-10">
+                <MembersSidebar activeGroupId={parsedGroupId} currentGroup={group} members={group?.members ?? []}
+                  myGroups={myGroups} onSchedule={() => { setSidebarOpen(false); setScheduleOpen(true) }} />
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
 
       {scheduleOpen && group && (
-        <ScheduleEventModal
-          groupId={parsedGroupId}
-          groupName={group.name}
-          onClose={() => { setScheduleOpen(false); refreshNotifications() }}
-        />
+        <ScheduleEventModal groupId={parsedGroupId} groupName={group.name}
+          onClose={() => { setScheduleOpen(false); refreshNotifications() }} />
       )}
-    </div>
+    </AppShell>
   )
 }
 

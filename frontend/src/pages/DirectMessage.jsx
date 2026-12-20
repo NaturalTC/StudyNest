@@ -1,38 +1,25 @@
 import { useState, useEffect, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { Client } from '@stomp/stompjs'
-import AppHeader from '../components/AppHeader'
+import { ArrowLeft, SendHorizontal } from 'lucide-react'
+import AppShell from '../components/AppShell'
 import ChatMessage from '../components/ChatMessage'
+import { Avatar, Spinner } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
 import api from '../api/axios'
-import campusPhoto from '../assets/WSUCampusStock2013_063-L.jpg'
 
+// "3:04 PM" today, "Yesterday, 3:04 PM", otherwise "Mar 4, 3:04 PM"
 function formatTime(isoStr) {
   const d    = isoStr ? new Date(isoStr) : new Date()
-  const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 
   const today     = new Date(); today.setHours(0, 0, 0, 0)
   const yesterday = new Date(today); yesterday.setDate(yesterday.getDate() - 1)
   const dDay      = new Date(d);    dDay.setHours(0, 0, 0, 0)
 
-  if (dDay.getTime() === today.getTime())     return `Today · ${time}`
-  if (dDay.getTime() === yesterday.getTime()) return `Yesterday · ${time}`
-  return d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ` · ${time}`
-}
-
-function getInitials(name) {
-  const parts = (name ?? '').trim().split(' ')
-  return parts.length >= 2
-    ? `${parts[0].charAt(0)}${parts[parts.length - 1].charAt(0)}`.toUpperCase()
-    : (name?.charAt(0)?.toUpperCase() ?? '?')
-}
-
-function BackIcon() {
-  return (
-    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-    </svg>
-  )
+  if (dDay.getTime() === today.getTime())     return time
+  if (dDay.getTime() === yesterday.getTime()) return `Yesterday, ${time}`
+  return `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })}, ${time}`
 }
 
 function DirectMessage() {
@@ -161,147 +148,81 @@ function DirectMessage() {
     if (e.key === 'Enter' && !e.shiftKey) handleSend(e)
   }
 
-  const initials = getInitials(targetProfile?.name)
+
+  const picByName = { [targetProfile?.name]: targetProfile?.profilePicURL, [profile?.name]: profile?.profilePicURL }
 
   return (
-    <div
-      className="flex flex-col min-h-screen bg-cover bg-center bg-fixed transition-colors duration-300"
-      style={{ backgroundImage: `url(${campusPhoto})` }}
-    >
-      <AppHeader />
-
-      <main className="flex-1 pt-20 pb-0 max-w-4xl mx-auto w-full px-4 md:px-6">
-        <div className="flex h-[calc(100vh-5rem)] py-4">
-
-          <div className="flex-1 flex flex-col bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden">
-
-            {/* Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-800">
-              <div className="flex items-center gap-4">
-                <button
-                  onClick={() => navigate(-1)}
-                  className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-wsu-mist dark:hover:bg-gray-700 transition-colors text-wsu-slate dark:text-gray-300"
-                  aria-label="Go back"
-                >
-                  <BackIcon />
-                </button>
-
-                {targetProfile?.profilePicURL ? (
-                  <img
-                    src={targetProfile.profilePicURL}
-                    alt={targetProfile.name}
-                    className="w-10 h-10 rounded-full object-cover shadow-sm flex-shrink-0"
-                  />
-                ) : (
-                  <div className="w-10 h-10 rounded-full bg-wsu-navy dark:bg-blue-800 text-white font-bold text-sm flex items-center justify-center flex-shrink-0 shadow-sm">
-                    {initials}
-                  </div>
-                )}
-
-                <div>
-                  <h1 className="font-display text-lg text-wsu-navy dark:text-white leading-tight">
-                    {targetProfile?.name ?? 'Loading...'}
-                  </h1>
-                  {targetProfile?.major && (
-                    <p className="text-xs text-wsu-slate dark:text-gray-400">{targetProfile.major}</p>
-                  )}
-                </div>
-              </div>
-
-              <div className={`flex items-center gap-2 px-3 py-1.5 rounded-full border ${
-                connected
-                  ? 'bg-green-50 dark:bg-green-900/20 border-green-100 dark:border-green-800'
-                  : 'bg-gray-50 dark:bg-gray-800 border-gray-200 dark:border-gray-700'
-              }`}>
-                <span className={`w-2 h-2 rounded-full ${connected ? 'bg-green-500 animate-pulse' : 'bg-gray-400'}`} />
-                <span className={`text-xs font-semibold ${connected ? 'text-green-700 dark:text-green-400' : 'text-gray-500 dark:text-gray-400'}`}>
-                  {connected ? 'Live' : 'Connecting...'}
-                </span>
-              </div>
-            </div>
-
-            {/* Messages */}
-            <div className="flex-1 overflow-y-auto px-6 py-4 space-y-1 bg-wsu-chalk dark:bg-gray-900">
-              {loading ? (
-                <div className="flex justify-center py-12">
-                  <div className="animate-spin w-6 h-6 border-4 border-blue-700 border-t-transparent rounded-full" />
-                </div>
-              ) : messages.length === 0 ? (
-                <div className="flex flex-col items-center justify-center h-full gap-3 text-center py-16">
-                  <div className="w-16 h-16 rounded-full bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center">
-                    {targetProfile?.profilePicURL ? (
-                      <img src={targetProfile.profilePicURL} alt="" className="w-16 h-16 rounded-full object-cover" />
-                    ) : (
-                      <span className="text-2xl font-bold text-blue-700 dark:text-blue-400">{initials}</span>
-                    )}
-                  </div>
-                  <div>
-                    <p className="font-semibold text-wsu-navy dark:text-white">
-                      Start a conversation with {targetProfile?.name ?? 'this user'}
-                    </p>
-                    <p className="text-sm text-wsu-slate dark:text-gray-400 mt-1">
-                      Your messages are private between the two of you.
-                    </p>
-                  </div>
-                </div>
-              ) : (
-                messages.map(message => (
-                  <ChatMessage
-                    key={message.id}
-                    message={message}
-                    isOwn={message.sender === profile?.name}
-                  />
-                ))
-              )}
-              <div ref={messagesEndRef} />
-            </div>
-
-            {/* Input */}
-            <div className="px-6 py-4 border-t border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-800">
-              <form onSubmit={handleSend} className="flex gap-3 items-end">
-                <textarea
-                  ref={inputRef}
-                  rows={1}
-                  value={input}
-                  onChange={e => {
-                    setInput(e.target.value)
-                    e.target.style.height = 'auto'
-                    const next = e.target.scrollHeight
-                    e.target.style.height = `${Math.min(next, 160)}px`
-                    e.target.style.overflowY = next > 160 ? 'auto' : 'hidden'
-                  }}
-                  onKeyDown={handleKeyDown}
-                  placeholder={connected
-                    ? `Message ${targetProfile?.name ?? ''}...`
-                    : 'Connecting to chat...'
-                  }
-                  disabled={!connected}
-                  className="form-input resize-none disabled:opacity-60 disabled:cursor-not-allowed flex-1 min-w-0 h-12 !py-2.5 overflow-hidden"
-                />
-                <button
-                  type="submit"
-                  disabled={!input.trim() || !connected}
-                  className="bg-blue-700 hover:bg-blue-800 text-white px-5 h-12 rounded-lg font-semibold transition-all duration-200 shadow-md disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 flex-shrink-0"
-                >
-                  <span className="flex items-center gap-2 -translate-x-1">
-                    <svg className="w-4 h-4 -rotate-45 -translate-y-px" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
-                    </svg>
-                    <span className="hidden sm:inline leading-none">Send</span>
-                  </span>
-                </button>
-              </form>
-
-              <p className="text-xs text-gray-400 dark:text-gray-500 mt-2 text-center">
-                Press <kbd className="bg-gray-100 dark:bg-gray-700 px-1 rounded text-gray-500 dark:text-gray-400">Enter</kbd> to send ·{' '}
-                <kbd className="bg-gray-100 dark:bg-gray-700 px-1 rounded text-gray-500 dark:text-gray-400">Shift+Enter</kbd> for new line
+    <AppShell bleed>
+      <section className="flex h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] flex-col bg-paper lg:h-dvh">
+        <header className="flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <button onClick={() => navigate(-1)} className="rounded-lg p-1.5 text-muted hover:bg-sunken hover:text-ink" aria-label="Go back">
+              <ArrowLeft className="h-5 w-5" />
+            </button>
+            <Avatar name={targetProfile?.name} src={targetProfile?.profilePicURL} size="md" />
+            <div className="min-w-0">
+              <h1 className="truncate text-base font-bold text-ink">{targetProfile?.name ?? 'Loading…'}</h1>
+              <p className="flex items-center gap-1.5 truncate text-xs text-muted">
+                <span className={`h-2 w-2 flex-shrink-0 rounded-full ${connected ? 'bg-good' : 'bg-line'}`} aria-hidden="true" />
+                <span className="mr-1">{connected ? 'Live' : 'Connecting'}</span>
+                {targetProfile?.major && <span>{targetProfile.major}</span>}
               </p>
             </div>
-
           </div>
+        </header>
+
+        <div className="flex-1 overflow-y-auto scroll-thin px-4 py-5 sm:px-6" aria-live="polite">
+          {loading ? (
+            <div className="flex justify-center py-12"><Spinner /></div>
+          ) : messages.length === 0 ? (
+            <div className="flex h-full flex-col items-center justify-center py-16 text-center">
+              <Avatar name={targetProfile?.name} src={targetProfile?.profilePicURL} size="xl" />
+              <p className="mt-4 font-semibold text-ink">Start a conversation with {targetProfile?.name ?? 'this student'}</p>
+              <p className="mt-1 text-sm text-muted">Only the two of you can see these messages.</p>
+            </div>
+          ) : (
+            <div className="mx-auto max-w-3xl">
+              {messages.map((message, i) => {
+                const prev = messages[i - 1]
+                return (
+                  <ChatMessage key={message.id} message={message} isOwn={message.sender === profile?.name}
+                    avatarSrc={picByName[message.sender]}
+                    grouped={prev && prev.sender === message.sender && prev.sender !== 'system'} />
+                )
+              })}
+            </div>
+          )}
+          <div ref={messagesEndRef} />
         </div>
-      </main>
-    </div>
+
+        <div className="border-t border-line bg-surface px-4 py-3 sm:px-6">
+          <form onSubmit={handleSend} className="mx-auto flex max-w-3xl items-end gap-2 rounded-xl border border-line bg-surface p-1.5 pl-3 focus-within:border-action focus-within:ring-4 focus-within:ring-action/15">
+            <textarea
+              ref={inputRef}
+              rows={1}
+              value={input}
+              aria-label={`Message ${targetProfile?.name ?? ''}`}
+              onChange={e => {
+                setInput(e.target.value)
+                e.target.style.height = 'auto'
+                const next = e.target.scrollHeight
+                e.target.style.height = `${Math.min(next, 160)}px`
+                e.target.style.overflowY = next > 160 ? 'auto' : 'hidden'
+              }}
+              onKeyDown={handleKeyDown}
+              placeholder={connected ? `Message ${targetProfile?.name ?? ''}` : 'Connecting to chat…'}
+              disabled={!connected}
+              className="min-h-[2.25rem] min-w-0 flex-1 resize-none overflow-hidden bg-transparent py-1.5 text-sm text-ink placeholder:text-muted/70 focus:outline-none disabled:opacity-60"
+            />
+            <button type="submit" disabled={!input.trim() || !connected}
+              className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-action text-white transition-colors hover:bg-action/90 disabled:bg-sunken disabled:text-muted dark:text-owl" aria-label="Send message">
+              <SendHorizontal className="h-4 w-4" />
+            </button>
+          </form>
+          <p className="mx-auto mt-1.5 hidden max-w-3xl text-2xs text-muted sm:block">Enter to send, Shift + Enter for a new line</p>
+        </div>
+      </section>
+    </AppShell>
   )
 }
 

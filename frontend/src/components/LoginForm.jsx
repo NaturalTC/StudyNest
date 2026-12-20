@@ -3,7 +3,8 @@ import { Link, useNavigate } from 'react-router-dom'
 import api from '../api/axios'
 import { resendVerification } from '../api/auth'
 import { useAuth } from '../context/AuthContext'
-import OwlLogo from './OwlLogo'
+import AuthLayout from './AuthLayout'
+import { Alert, PasswordInput } from './ui'
 
 function LoginForm() {
   const navigate = useNavigate()
@@ -82,139 +83,56 @@ function LoginForm() {
     try {
       await resendVerification(formData.email)
       setResendStatus('success')
-    } catch (err) {
+    } catch {
       setResendStatus('error')
     } finally {
       setResendLoading(false)
     }
   }
 
+  const needsVerify = error?.toLowerCase().includes('verify')
+
   return (
-    <div className="min-h-screen bg-wsu-chalk flex items-center justify-center px-6 pt-24 pb-12">
-      <div className="w-full max-w-md">
-
-        {/* Card */}
-        <div className="card animate-fade-up">
-
-          {/* Header */}
-          <div className="text-center mb-8">
-            <div className="w-12 h-12 bg-wsu-navy rounded-xl flex items-center justify-center mx-auto mb-4 shadow">
-              <OwlLogo size={32} />
-            </div>
-            <h1 className="font-display text-3xl text-wsu-navy mb-1">Welcome back</h1>
-            <p className="text-wsu-slate text-sm">Sign in to your StudyNest account</p>
-          </div>
-
-          {/* Error Message */}
-          {error && (
-            <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg px-4 py-3 mb-6 space-y-2">
-              <p>{error}</p>
-              {error.toLowerCase().includes('verify') && (
-                <div>
-                  {resendStatus === 'success' ? (
-                    <p className="text-green-700 font-medium">Verification email sent! Check your inbox.</p>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={handleResend}
-                      disabled={resendLoading}
-                      className="text-blue-700 font-semibold underline hover:text-blue-900 disabled:opacity-50"
-                    >
-                      {resendLoading ? 'Sending...' : 'Resend verification email'}
-                    </button>
-                  )}
-                  {resendStatus === 'error' && (
-                    <p className="text-red-600 text-xs mt-1">Failed to resend. Try again.</p>
-                  )}
-                </div>
-              )}
-            </div>
+    <AuthLayout
+      title="Welcome back"
+      subtitle="Log in with your Westfield State email."
+      footer={<>New to StudyNest? <Link to="/register" className="font-semibold text-action hover:underline">Create an account</Link></>}
+    >
+      {error && (
+        <Alert className="mb-6">
+          <p>{error}</p>
+          {needsVerify && (
+            resendStatus === 'success' ? (
+              <p className="mt-1.5 font-semibold text-good">Sent. Check your inbox for the new link.</p>
+            ) : (
+              <button type="button" onClick={handleResend} disabled={resendLoading} className="mt-1.5 font-semibold underline disabled:opacity-50">
+                {resendLoading ? 'Sending…' : 'Send a new verification email'}
+              </button>
+            )
           )}
+          {needsVerify && resendStatus === 'error' && <p className="mt-1 text-xs">That didn't go through. Try again in a minute.</p>}
+        </Alert>
+      )}
 
-          {/* Form */}
-          <form onSubmit={handleLogin} className="space-y-5">
-
-            <div>
-              <label className="form-label" htmlFor="email">
-                WSU Email
-              </label>
-              <input
-                id="email"
-                name="email"
-                type="email"
-                required
-                placeholder="you@westfield.ma.edu"
-                className="form-input"
-                value={formData.email}
-                onChange={handleChange}
-              />
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label className="form-label" htmlFor="password">
-                  Password
-                </label>
-                <Link to="/forgot-password" className="text-blue-700 font-semibold hover:underline">
-                  Forgot password?
-                </Link>
-              </div>
-              <input
-                id="password"
-                name="password"
-                type="password"
-                required
-                placeholder="••••••••"
-                className="form-input"
-                value={formData.password}
-                onChange={handleChange}
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full bg-blue-700 hover:bg-blue-800 text-white font-semibold px-6 py-3 rounded-lg transition-all duration-200 shadow-md flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
-            >
-              {loading ? (
-                <>
-                  <svg className="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
-                  </svg>
-                  Signing in...
-                </>
-              ) : (
-                'Sign In'
-              )}
-            </button>
-          </form>
-
-          {/* Divider */}
-          <div className="flex items-center gap-4 my-6">
-            <hr className="flex-1 border-gray-200" />
-            <span className="text-gray-400 text-xs">or</span>
-            <hr className="flex-1 border-gray-200" />
-          </div>
-
-          {/* Register Link */}
-          <p className="text-center text-sm text-wsu-slate">
-            Don't have an account?{' '}
-            <Link to="/register" className="text-blue-700 font-semibold hover:underline">
-              Create one free
-            </Link>
-          </p>
+      <form onSubmit={handleLogin} className="space-y-5">
+        <div>
+          <label className="form-label" htmlFor="email">WSU email</label>
+          <input id="email" name="email" type="email" required autoComplete="email" placeholder="you@westfield.ma.edu"
+            className="form-input" value={formData.email} onChange={handleChange} />
         </div>
-
-        {/* Back to home */}
-        <p className="text-center mt-6 text-sm text-wsu-slate">
-          <Link to="/" className="hover:text-wsu-crimson transition-colors">
-            ← Back to home
-          </Link>
-        </p>
-
-      </div>
-    </div>
+        <div>
+          <div className="mb-1.5 flex items-center justify-between">
+            <label className="form-label mb-0" htmlFor="password">Password</label>
+            <Link to="/forgot-password" className="text-xs font-semibold text-action hover:underline">Forgot password?</Link>
+          </div>
+          <PasswordInput id="password" name="password" required autoComplete="current-password"
+            value={formData.password} onChange={handleChange} />
+        </div>
+        <button type="submit" disabled={loading} className="btn-primary btn-lg w-full">
+          {loading ? 'Logging in…' : 'Log in'}
+        </button>
+      </form>
+    </AuthLayout>
   )
 }
 

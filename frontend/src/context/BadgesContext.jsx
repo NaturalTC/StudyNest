@@ -52,7 +52,7 @@ export function BadgesProvider({ children }) {
     show.forEach((badge, i) => {
       setTimeout(() => {
         addToast({
-          title: 'New Badge Earned!',
+          title: 'Badge earned',
           description: badge.name,
           type: 'badge',
           duration: 5000,

@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import api from '../api/axios'
+import AuthLayout from './AuthLayout'
+import { Alert, PasswordInput } from './ui'
 
 function RegisterForm() {
   const navigate = useNavigate()
@@ -49,131 +51,39 @@ function RegisterForm() {
   }
 
   return (
-    <div className="min-h-screen bg-wsu-chalk flex items-center justify-center px-6 pt-24 pb-12">
-      <div className="w-full max-w-lg">
-
-        {/* Card */}
-        <div className="card animate-fade-up">
-
-          {/* Header */}
-          <div className="text-center mb-8">
-            <div className="w-12 h-12 bg-blue-700 rounded-xl flex items-center justify-center mx-auto mb-4 shadow">
-              <span className="text-white font-display text-xl font-bold">W</span>
-            </div>
-            <h1 className="font-display text-3xl text-wsu-navy mb-1">Create your account</h1>
-            <p className="text-wsu-slate text-sm">Join WSU students studying smarter</p>
-          </div>
-
-          {/* Error Message */}
-          {error && (
-            <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg px-4 py-3 mb-6">
-              {error}
-            </div>
-          )}
-
-          {/* Form */}
-          <form onSubmit={handleRegister} className="space-y-4">
-
-            <div>
-              <label className="form-label" htmlFor="name">Full Name</label>
-              <input
-                id="name"
-                name="name"
-                type="text"
-                required
-                placeholder="e.g. Jose Jimenez"
-                className="form-input"
-                value={formData.name}
-                onChange={handleChange}
-              />
-            </div>
-
-            <div>
-              <label className="form-label" htmlFor="email">WSU Email</label>
-              <input
-                id="email"
-                name="email"
-                type="email"
-                required
-                placeholder="you@westfield.ma.edu"
-                className="form-input"
-                value={formData.email}
-                onChange={handleChange}
-              />
-            </div>
-
-            <div>
-              <label className="form-label" htmlFor="password">Password</label>
-              <input
-                id="password"
-                name="password"
-                type="password"
-                required
-                placeholder="Min. 8 characters"
-                className="form-input"
-                value={formData.password}
-                onChange={handleChange}
-              />
-            </div>
-
-            <div>
-              <label className="form-label" htmlFor="confirmPassword">Confirm Password</label>
-              <input
-                id="confirmPassword"
-                name="confirmPassword"
-                type="password"
-                required
-                placeholder="••••••••"
-                className="form-input"
-                value={formData.confirmPassword}
-                onChange={handleChange}
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full mt-2 bg-blue-700 hover:bg-blue-800 text-white font-semibold px-6 py-3 rounded-lg transition-all duration-200 shadow-md flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
-            >
-              {loading ? (
-                <>
-                  <svg className="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
-                  </svg>
-                  Creating account...
-                </>
-              ) : (
-                'Create Account'
-              )}
-            </button>
-          </form>
-
-          {/* Divider */}
-          <div className="flex items-center gap-4 my-6">
-            <hr className="flex-1 border-gray-200" />
-            <span className="text-gray-400 text-xs">or</span>
-            <hr className="flex-1 border-gray-200" />
-          </div>
-
-          {/* Login Link */}
-          <p className="text-center text-sm text-wsu-slate">
-            Already have an account?{' '}
-            <Link to="/login" className="text-blue-700 font-semibold hover:underline">
-              Sign in
-            </Link>
-          </p>
+    <AuthLayout
+      title="Create your account"
+      subtitle="You'll need your @westfield.ma.edu email. We'll send a link to confirm it."
+      footer={<>Already have an account? <Link to="/login" className="font-semibold text-action hover:underline">Log in</Link></>}
+    >
+      <Alert className="mb-6">{error}</Alert>
+      <form onSubmit={handleRegister} className="space-y-5">
+        <div>
+          <label className="form-label" htmlFor="name">Full name</label>
+          <input id="name" name="name" type="text" required autoComplete="name" className="form-input"
+            value={formData.name} onChange={handleChange} />
         </div>
-
-        {/* Back to home */}
-        <p className="text-center mt-6 text-sm text-wsu-slate">
-          <Link to="/" className="hover:text-blue-700 transition-colors">
-            ← Back to home
-          </Link>
-        </p>
-
-      </div>
-    </div>
+        <div>
+          <label className="form-label" htmlFor="email">WSU email</label>
+          <input id="email" name="email" type="email" required autoComplete="email" placeholder="you@westfield.ma.edu"
+            className="form-input" value={formData.email} onChange={handleChange} />
+        </div>
+        <div>
+          <label className="form-label" htmlFor="password">Password</label>
+          <PasswordInput id="password" name="password" required minLength={8} autoComplete="new-password"
+            aria-describedby="password-hint" value={formData.password} onChange={handleChange} />
+          <p id="password-hint" className="mt-1.5 text-2xs text-muted">At least 8 characters.</p>
+        </div>
+        <div>
+          <label className="form-label" htmlFor="confirmPassword">Confirm password</label>
+          <PasswordInput id="confirmPassword" name="confirmPassword" required autoComplete="new-password"
+            value={formData.confirmPassword} onChange={handleChange} />
+        </div>
+        <button type="submit" disabled={loading} className="btn-primary btn-lg w-full">
+          {loading ? 'Creating account…' : 'Create account'}
+        </button>
+      </form>
+    </AuthLayout>
   )
 }
 

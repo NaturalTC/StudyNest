@@ -1,19 +1,23 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { MessageCircle, BellPlus, X } from 'lucide-react'
 import { useEvents } from '../context/EventsContext'
 import { useAuth } from '../context/AuthContext'
+import { Avatar } from './ui'
+import GroupThumb from './GroupThumb'
 
 function formatEventDate(isoStr) {
   const d    = new Date(isoStr)
   const now  = new Date(); now.setHours(0, 0, 0, 0)
   const tom  = new Date(now); tom.setDate(tom.getDate() + 1)
-  const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-  if (d.toDateString() === now.toDateString())  return `Today · ${time}`
-  if (d.toDateString() === tom.toDateString())  return `Tomorrow · ${time}`
-  return d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) + ` · ${time}`
+  const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+  if (d.toDateString() === now.toDateString()) return `Today at ${time}`
+  if (d.toDateString() === tom.toDateString()) return `Tomorrow at ${time}`
+  return `${d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })} at ${time}`
 }
 
-function MembersSidebar({ activeGroupId, currentGroup, members, myGroups, onSchedule }) {
+// Right-hand panel in a group chat: members, the user's other groups, and reminders.
+function MembersSidebar({ activeGroupId, members, myGroups, onSchedule }) {
   const [tab, setTab] = useState('members')
   const { getGroupEvents, removeEvent } = useEvents()
   const { profile } = useAuth()
@@ -21,176 +25,106 @@ function MembersSidebar({ activeGroupId, currentGroup, members, myGroups, onSche
 
   const events = getGroupEvents(activeGroupId)
 
-  return (
-    <aside className="w-64 flex-shrink-0 h-full">
-      <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 h-full flex flex-col overflow-hidden transition-colors duration-300">
+  const tabs = [
+    { key: 'members', label: 'Members', count: members.length },
+    { key: 'events',  label: 'Reminders', count: events.length },
+    { key: 'groups',  label: 'Groups', count: myGroups.length },
+  ]
 
-        {/* Tabs */}
-        <div className="flex border-b border-gray-100 dark:border-gray-800">
-          {[
-            { key: 'members', label: `Members (${members.length})` },
-            { key: 'groups',  label: `Groups (${myGroups.length})` },
-            { key: 'events',  label: `Events${events.length > 0 ? ` (${events.length})` : ''}` },
-          ].map(t => (
-            <button
-              key={t.key}
-              onClick={() => setTab(t.key)}
-              className={`flex-1 py-2.5 text-xs font-semibold transition-colors duration-150 ${
-                tab === t.key
-                  ? 'text-blue-700 border-b-2 border-blue-700'
-                  : 'text-wsu-slate dark:text-gray-400 hover:text-wsu-navy dark:hover:text-white'
-              }`}
-            >
-              {t.label}
+  return (
+    <aside className="flex h-full flex-col">
+      <div className="border-b border-line px-4 pb-3 pt-4">
+        <div className="seg w-full" role="tablist">
+          {tabs.map(t => (
+            <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)}
+              className={`seg-btn flex-1 px-2 text-xs ${tab === t.key ? 'seg-on' : ''}`}>
+              {t.label}{t.count > 0 && <span className="ml-1 text-muted">{t.count}</span>}
             </button>
           ))}
         </div>
+      </div>
 
-        {/* Tab content */}
-        <div className="flex-1 overflow-y-auto p-4">
-
-          {/* Members tab */}
-          {tab === 'members' && (
-            <div className="space-y-3">
-              {members.length === 0 ? (
-                <p className="text-xs text-wsu-slate dark:text-gray-500 text-center py-8">No members yet</p>
-              ) : members.map((member) => {
+      <div className="flex-1 overflow-y-auto scroll-thin p-3">
+        {tab === 'members' && (
+          members.length === 0 ? (
+            <p className="py-8 text-center text-sm text-muted">No members yet.</p>
+          ) : (
+            <ul className="space-y-0.5">
+              {members.map(member => {
                 const isMe = member.id === profile?.id
                 return (
-                  <div key={member.id} className="flex items-center gap-3 group">
-                    <div className="relative flex-shrink-0">
-                      {member.profilePicURL ? (
-                        <img
-                          src={member.profilePicURL}
-                          alt={member.name}
-                          className="w-8 h-8 rounded-full object-cover"
-                        />
-                      ) : (
-                        <div className="w-8 h-8 rounded-full bg-wsu-navy dark:bg-blue-800 text-white text-xs font-bold flex items-center justify-center">
-                          {member.name?.charAt(0).toUpperCase() ?? '?'}
-                        </div>
-                      )}
-                      <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-green-500 rounded-full border-2 border-white dark:border-gray-900" />
-                    </div>
+                  <li key={member.id} className="group flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-sunken/60">
+                    <Avatar name={member.name} src={member.profilePicURL} size="sm" />
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold text-wsu-navy dark:text-white truncate">
-                        {member.name}{isMe && <span className="text-xs font-normal text-wsu-slate dark:text-gray-400 ml-1">(you)</span>}
+                      <p className="truncate text-sm font-semibold text-ink">
+                        {member.name}{isMe && <span className="ml-1 font-normal text-muted">(you)</span>}
                       </p>
-                      <p className="text-xs text-wsu-slate dark:text-gray-400 truncate">{member.major ?? ''}</p>
+                      {member.major && <p className="truncate text-2xs text-muted">{member.major}</p>}
                     </div>
                     {!isMe && (
-                      <button
-                        onClick={() => navigate(`/dm/${member.id}`)}
-                        title={`Message ${member.name}`}
-                        className="flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity p-1.5 rounded-lg hover:bg-blue-50 dark:hover:bg-blue-900/30 text-blue-700 dark:text-blue-400"
-                      >
-                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-                        </svg>
+                      <button onClick={() => navigate(`/dm/${member.id}`)} aria-label={`Message ${member.name}`}
+                        className="rounded-md p-1.5 text-muted opacity-0 transition-opacity hover:bg-surface hover:text-action focus-visible:opacity-100 group-hover:opacity-100">
+                        <MessageCircle className="h-4 w-4" />
                       </button>
                     )}
-                  </div>
+                  </li>
                 )
               })}
-            </div>
-          )}
+            </ul>
+          )
+        )}
 
-          {/* My Groups tab */}
-          {tab === 'groups' && (
-            <div className="space-y-1">
-              {myGroups.length === 0 ? (
-                <p className="text-xs text-wsu-slate dark:text-gray-500 text-center py-8">No groups joined yet</p>
-              ) : myGroups.map((group) => {
+        {tab === 'groups' && (
+          <>
+            <ul className="space-y-0.5">
+              {myGroups.map(group => {
                 const isActive = group.id === activeGroupId
-                const letter   = group.course?.courseCode?.split(' ')[0]?.charAt(0) ?? 'G'
                 return (
-                  <Link
-                    key={group.id}
-                    to={`/group-chat/${group.id}`}
-                    className={`flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 ${
-                      isActive
-                        ? 'bg-blue-700 text-white shadow-sm'
-                        : 'hover:bg-wsu-mist dark:hover:bg-gray-800 text-wsu-navy dark:text-gray-200'
-                    }`}
-                  >
-                    <div className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold flex-shrink-0 ${
-                      isActive ? 'bg-white/20 text-white' : 'bg-wsu-mist dark:bg-gray-700 text-wsu-navy dark:text-gray-200'
-                    }`}>
-                      {letter}
-                    </div>
-                    <div className="min-w-0">
-                      <p className={`text-xs font-semibold truncate ${isActive ? 'text-white' : 'text-wsu-navy dark:text-white'}`}>
-                        {group.name}
-                      </p>
-                      <p className={`text-xs truncate ${isActive ? 'text-white/70' : 'text-wsu-slate dark:text-gray-400'}`}>
-                        {group.course?.courseCode ?? ''}
-                      </p>
-                    </div>
-                    {isActive && (
-                      <span className="ml-auto w-1.5 h-1.5 bg-green-400 rounded-full flex-shrink-0" />
-                    )}
-                  </Link>
+                  <li key={group.id}>
+                    <Link to={`/group-chat/${group.id}`} aria-current={isActive ? 'page' : undefined}
+                      className={`flex items-center gap-3 rounded-lg px-2 py-2 ${isActive ? 'bg-action-soft' : 'hover:bg-sunken/60'}`}>
+                      <GroupThumb group={group} size="h-8 w-8" />
+                      <span className="min-w-0">
+                        <span className={`block truncate text-sm font-semibold ${isActive ? 'text-action' : 'text-ink'}`}>{group.name}</span>
+                        <span className="block truncate text-2xs text-muted">{group.course?.courseCode}</span>
+                      </span>
+                    </Link>
+                  </li>
                 )
               })}
+            </ul>
+            <Link to="/study-groups" className="mt-3 block px-2 text-xs font-semibold text-action hover:underline">Browse all groups</Link>
+          </>
+        )}
 
-              <Link
-                to="/study-groups"
-                className="flex items-center justify-center gap-1 mt-3 pt-3 border-t border-gray-100 dark:border-gray-800 text-xs text-blue-700 dark:text-blue-400 font-semibold hover:underline"
-              >
-                Browse all groups →
-              </Link>
-            </div>
-          )}
-
-          {/* Events tab */}
-          {tab === 'events' && (
-            <div>
-              {events.length === 0 ? (
-                <div className="text-center py-8">
-                  <div className="text-3xl mb-2">📅</div>
-                  <p className="text-xs text-wsu-slate dark:text-gray-400">No upcoming events for this group.</p>
-                </div>
-              ) : (
-                <div className="space-y-2 mb-4">
-                  {events.map(ev => (
-                    <div
-                      key={ev.id}
-                      className="bg-wsu-mist dark:bg-gray-800 rounded-xl p-3 group"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="text-sm font-semibold text-wsu-navy dark:text-white leading-snug truncate">{ev.title}</p>
-                          <p className="text-xs text-blue-600 dark:text-blue-400 font-medium mt-0.5">{formatEventDate(ev.eventDate)}</p>
-                          {ev.notes && (
-                            <p className="text-xs text-wsu-slate dark:text-gray-400 mt-1 line-clamp-2">{ev.notes}</p>
-                          )}
-                        </div>
-                        <button
-                          onClick={() => removeEvent(activeGroupId, ev.id)}
-                          className="text-gray-300 dark:text-gray-600 hover:text-red-400 dark:hover:text-red-400 text-lg leading-none opacity-0 group-hover:opacity-100 transition-all flex-shrink-0"
-                          title="Remove event"
-                        >
-                          ×
-                        </button>
+        {tab === 'events' && (
+          <>
+            {events.length === 0 ? (
+              <p className="px-2 py-6 text-center text-sm text-muted">No reminders for this group.</p>
+            ) : (
+              <ul className="mb-3 space-y-2">
+                {events.map(ev => (
+                  <li key={ev.id} className="group rounded-lg border border-line p-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-ink">{ev.title}</p>
+                        <p className="mt-0.5 text-2xs font-semibold text-action">{formatEventDate(ev.eventDate)}</p>
+                        {ev.notes && <p className="mt-1 text-2xs text-muted line-clamp-2">{ev.notes}</p>}
                       </div>
+                      <button onClick={() => removeEvent(activeGroupId, ev.id)} aria-label={`Remove ${ev.title}`}
+                        className="rounded p-1 text-muted opacity-0 transition-opacity hover:text-bad focus-visible:opacity-100 group-hover:opacity-100">
+                        <X className="h-4 w-4" />
+                      </button>
                     </div>
-                  ))}
-                </div>
-              )}
-
-              {onSchedule && (
-                <button
-                  onClick={onSchedule}
-                  className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border-2 border-dashed border-gray-200 dark:border-gray-700 text-wsu-slate dark:text-gray-400 text-xs font-semibold hover:border-blue-300 hover:text-blue-600 dark:hover:border-blue-700 dark:hover:text-blue-400 transition-colors"
-                >
-                  <span>📅</span>
-                  Schedule New Event
-                </button>
-              )}
-            </div>
-          )}
-
-        </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {onSchedule && (
+              <button onClick={onSchedule} className="btn-secondary btn-sm w-full"><BellPlus className="h-3.5 w-3.5" /> Add a reminder</button>
+            )}
+          </>
+        )}
       </div>
     </aside>
   )

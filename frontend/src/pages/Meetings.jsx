@@ -7,25 +7,25 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import AppHeader from '../components/AppHeader'
+import { CalendarPlus, CalendarDays, MapPin, Clock, MessagesSquare, Pencil, CalendarClock, X } from 'lucide-react'
+import AppShell from '../components/AppShell'
+import { PageHeader, EmptyState, Spinner, Alert } from '../components/ui'
 import MeetingScheduleModal from '../components/MeetingScheduleModal'
 import { useAuth } from '../context/AuthContext'
 import { useMeetings } from '../context/MeetingsContext'
 import api from '../api/axios'
-import campusPhoto from '../assets/CampusStock_Apr2023_025-X4.jpg'
 
-// "Tue, May 5, 2026 · 03:00 PM – 04:00 PM" when duration is set,
-// "Tue, May 5, 2026 · 03:00 PM" when it isn't.
+// "3:00 PM – 4:00 PM" when duration is set, "3:00 PM" when it isn't.
+// The date itself is shown in the calendar tile next to it.
 function formatLong(isoStr, durationMinutes) {
   const d = new Date(isoStr)
-  const date = d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
-  const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
   if (durationMinutes && Number.isFinite(durationMinutes)) {
     const end = new Date(d.getTime() + durationMinutes * 60_000)
-    const endTime = end.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    return `${date} · ${time} – ${endTime}`
+    const endTime = end.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+    return `${time} – ${endTime}`
   }
-  return `${date} · ${time}`
+  return time
 }
 
 // "45 min", "1 hr", "1 hr 30 min". Returns null for missing/invalid input so the caller
@@ -50,7 +50,7 @@ function relativeBucket(isoStr) {
 
   if (d < tom)  return 'Today'
   if (d < new Date(tom.getTime() + 86400000)) return 'Tomorrow'
-  if (d < week) return 'This Week'
+  if (d < week) return 'This week'
   return 'Later'
 }
 
@@ -78,7 +78,7 @@ function Meetings() {
   }, [])
 
   const buckets = useMemo(() => {
-    const order = ['Today', 'Tomorrow', 'This Week', 'Later']
+    const order = ['Today', 'Tomorrow', 'This week', 'Later']
     const map = Object.fromEntries(order.map(k => [k, []]))
     for (const s of upcoming) map[relativeBucket(s.scheduledAt)].push(s)
     return order.map(label => ({ label, sessions: map[label] }))
@@ -106,185 +106,102 @@ function Meetings() {
 
   const isOwner = (session) => session.scheduledBy?.id === profile?.id
 
+  const noGroups = !groupsLoading && groups.length === 0
+
   return (
-    <div
-      className="flex flex-col min-h-screen bg-cover bg-center bg-fixed transition-colors duration-300"
-      style={{ backgroundImage: `url(${campusPhoto})` }}
-    >
-      <AppHeader />
+    <AppShell>
+      <PageHeader
+        title="Meetings"
+        subtitle="Upcoming study sessions across all of your groups."
+        actions={
+          <button onClick={() => setShowModal(true)} disabled={groupsLoading || groups.length === 0} className="btn-primary">
+            <CalendarPlus className="h-4 w-4" /> Schedule
+          </button>
+        }
+      />
 
-      <main className="flex-1 pt-16">
+      {cancelError && (
+        <Alert className="mb-5">
+          {cancelError.message}
+          <span className="mt-1 block select-all text-2xs opacity-75">Code {cancelError.code}{cancelError.reference ? `, ref ${cancelError.reference}` : ''}</span>
+        </Alert>
+      )}
 
-        {/* ── Hero Banner ── */}
-        <div className="relative bg-gradient-to-br from-wsu-navy/75 via-blue-900/75 to-blue-800/75 text-white overflow-hidden">
-          <div className="relative max-w-5xl mx-auto px-6 py-16">
-            <div className="flex flex-col md:flex-row items-start md:items-end justify-between gap-6">
-              <div>
-                <h1 className="font-display text-3xl md:text-4xl font-bold leading-tight">Meetings</h1>
-                <p className="text-blue-200 mt-1 text-sm">Upcoming study sessions across all your groups.</p>
-              </div>
-              <div className="bg-white/10 border border-white/20 backdrop-blur-sm rounded-2xl px-6 py-4 min-w-[200px] text-center flex-shrink-0 self-center md:self-auto">
-                <p className="text-xs text-blue-200 font-semibold uppercase tracking-wider mb-1">Ready to meet?</p>
-                <p className="font-display text-4xl font-bold text-white">📅</p>
-                <p className="text-xs mt-1 invisible">placeholder</p>
-                <button
-                  onClick={() => setShowModal(true)}
-                  disabled={groupsLoading || groups.length === 0}
-                  className="inline-block mt-2 bg-white/20 hover:bg-white/30 text-white text-xs font-semibold px-3 py-1 rounded-full transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  Schedule Meeting
-                </button>
-              </div>
-            </div>
-          </div>
+      {loadingUpcoming ? (
+        <div className="flex justify-center py-16"><Spinner className="h-8 w-8" /></div>
+      ) : upcoming.length === 0 ? (
+        <div className="panel">
+          <EmptyState
+            icon={CalendarDays}
+            title="Nothing on the calendar"
+            body={noGroups ? 'Meetings belong to study groups. Join one, then schedule a session with your group.' : 'Pick a group and a time, and everyone in the group gets notified.'}
+            action={noGroups
+              ? <Link to="/study-groups" className="btn-primary">Find a group</Link>
+              : <button onClick={() => setShowModal(true)} className="btn-primary"><CalendarPlus className="h-4 w-4" /> Schedule a meeting</button>}
+          />
         </div>
+      ) : (
+        <div className="space-y-10">
+          {buckets.map(bucket => (
+            <section key={bucket.label}>
+              <h2 className="mb-3 text-sm font-bold text-muted">{bucket.label}</h2>
+              <ul className="space-y-3">
+                {bucket.sessions.map(s => {
+                  const d = new Date(s.scheduledAt)
+                  return (
+                    <li key={s.id} className="panel flex gap-4 p-4 sm:gap-5 sm:p-5">
+                      {/* Date tile */}
+                      <div className="flex w-14 flex-shrink-0 flex-col items-center overflow-hidden rounded-lg border border-line text-center">
+                        <span className="w-full bg-owl py-0.5 text-2xs font-bold text-white">{d.toLocaleDateString([], { month: 'short' })}</span>
+                        <span className="font-display text-2xl font-bold leading-9 text-ink">{d.getDate()}</span>
+                        <span className="pb-1 text-2xs font-semibold text-muted">{d.toLocaleDateString([], { weekday: 'short' })}</span>
+                      </div>
 
-        <div className="max-w-5xl mx-auto px-6 pt-8 pb-12">
-
-        {cancelError && (
-          <div className="mb-4 p-3 rounded-xl bg-red-50 dark:bg-red-900/20">
-            <p className="text-sm text-red-700 dark:text-red-400">{cancelError.message}</p>
-            <p className="mt-1 font-mono text-[10px] text-red-500/80 dark:text-red-400/70 select-all">
-              code: {cancelError.code}{cancelError.reference ? ` · ref: ${cancelError.reference}` : ''}
-            </p>
-          </div>
-        )}
-
-        <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 p-6 md:p-8">
-          {loadingUpcoming ? (
-            <div className="flex justify-center py-16">
-              <div className="animate-spin w-8 h-8 border-4 border-blue-700 border-t-transparent rounded-full" />
-            </div>
-          ) : upcoming.length === 0 ? (
-            <div className="text-center py-16">
-              <div className="text-5xl mb-3">📅</div>
-              <p className="font-semibold text-wsu-navy dark:text-white text-lg">No upcoming meetings</p>
-              <p className="text-sm text-wsu-slate dark:text-gray-400 mt-1">
-                {groups.length === 0
-                  ? 'Join a study group to start scheduling.'
-                  : 'Schedule a meeting to see it here.'}
-              </p>
-              {groups.length === 0 && (
-                <Link
-                  to="/study-groups"
-                  className="inline-block mt-4 text-sm text-blue-700 dark:text-blue-400 font-semibold hover:underline"
-                >
-                  Browse study groups →
-                </Link>
-              )}
-            </div>
-          ) : (
-            <div className="space-y-8">
-              {buckets.map(bucket => (
-                <section key={bucket.label}>
-                  <h2 className="text-xs font-bold uppercase tracking-wider text-wsu-slate dark:text-gray-400 mb-3">
-                    {bucket.label}
-                  </h2>
-                  <ul className="space-y-3">
-                    {bucket.sessions.map(s => (
-                      <li
-                        key={s.id}
-                        className="flex items-start gap-4 p-4 rounded-xl border border-gray-100 dark:border-gray-800 bg-wsu-mist/40 dark:bg-gray-800/40 hover:bg-wsu-mist dark:hover:bg-gray-800 transition-colors"
-                      >
-                        <div className="w-10 h-10 bg-blue-100 dark:bg-blue-900/40 rounded-xl flex items-center justify-center flex-shrink-0 mt-0.5">
-                          <span className="text-lg">📅</span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <p className="font-bold text-ink">{s.studyGroup?.name ?? 'Study session'}</p>
+                          {s.studyGroup?.course?.courseCode && <span className="chip bg-sunken text-muted">{s.studyGroup.course.courseCode}</span>}
                         </div>
+                        <ul className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
+                          <li className="flex items-center gap-1.5 font-semibold text-action">
+                            <Clock className="h-3.5 w-3.5" /> {formatLong(s.scheduledAt, s.durationMinutes)}
+                            {formatDuration(s.durationMinutes) && <span className="font-normal text-muted">({formatDuration(s.durationMinutes)})</span>}
+                          </li>
+                          {s.location && <li className="flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5" /> {s.location}</li>}
+                        </ul>
+                        {s.notes && <p className="mt-2 text-sm text-ink/80 line-clamp-2">{s.notes}</p>}
+                        <p className="mt-2 text-xs text-muted">Scheduled by {isOwner(s) ? 'you' : (s.scheduledBy?.name ?? 'a group member')}</p>
 
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <p className="text-sm font-semibold text-wsu-navy dark:text-white">
-                              {s.studyGroup?.name ?? 'Study Session'}
-                            </p>
-                            {s.studyGroup?.course?.courseCode && (
-                              <span className="text-xs px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 font-medium">
-                                {s.studyGroup.course.courseCode}
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-xs text-blue-600 dark:text-blue-400 font-medium mt-0.5">
-                            {formatLong(s.scheduledAt, s.durationMinutes)}
-                            {s.durationMinutes && (
-                              <span className="text-wsu-slate dark:text-gray-400 font-normal ml-2">
-                                · {formatDuration(s.durationMinutes)}
-                              </span>
-                            )}
-                          </p>
-                          {s.location && (
-                            <p className="text-xs text-wsu-slate dark:text-gray-400 mt-1">
-                              📍 {s.location}
-                            </p>
-                          )}
-                          {s.notes && (
-                            <p className="text-xs text-wsu-slate dark:text-gray-400 mt-1 line-clamp-2">
-                              {s.notes}
-                            </p>
-                          )}
-                          <p className="text-xs text-wsu-slate dark:text-gray-500 mt-1">
-                            Scheduled by {s.scheduledBy?.name ?? 'someone'}
-                          </p>
-                        </div>
-
-                        <div className="flex flex-col items-end gap-2 flex-shrink-0">
+                        <div className="mt-3 flex flex-wrap gap-1.5">
                           {s.studyGroup?.id && (
-                            <Link
-                              to={`/group-chat/${s.studyGroup.id}`}
-                              className="text-xs px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 text-wsu-navy dark:text-gray-200 font-semibold hover:bg-white dark:hover:bg-gray-700 transition-colors"
-                            >
-                              Open chat
-                            </Link>
+                            <Link to={`/group-chat/${s.studyGroup.id}`} className="btn-secondary btn-sm"><MessagesSquare className="h-3.5 w-3.5" /> Open chat</Link>
                           )}
                           {isOwner(s) && (
                             <>
-                              <button
-                                onClick={() => setEditing({ session: s, mode: 'details' })}
-                                className="text-xs px-3 py-1.5 rounded-lg text-wsu-navy dark:text-gray-200 hover:bg-wsu-mist dark:hover:bg-gray-700 font-semibold transition-colors"
-                              >
-                                Edit details
-                              </button>
-                              <button
-                                onClick={() => setEditing({ session: s, mode: 'reschedule' })}
-                                className="text-xs px-3 py-1.5 rounded-lg text-blue-700 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/20 font-semibold transition-colors"
-                              >
-                                Reschedule
-                              </button>
-                              <button
-                                onClick={() => handleCancel(s)}
-                                className="text-xs px-3 py-1.5 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 font-semibold transition-colors"
-                              >
-                                Cancel
-                              </button>
+                              <button onClick={() => setEditing({ session: s, mode: 'details' })} className="btn-ghost btn-sm"><Pencil className="h-3.5 w-3.5" /> Edit</button>
+                              <button onClick={() => setEditing({ session: s, mode: 'reschedule' })} className="btn-ghost btn-sm"><CalendarClock className="h-3.5 w-3.5" /> Reschedule</button>
+                              <button onClick={() => handleCancel(s)} className="btn-ghost btn-sm text-bad hover:bg-bad-soft hover:text-bad"><X className="h-3.5 w-3.5" /> Cancel meeting</button>
                             </>
                           )}
                         </div>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ))}
-            </div>
-          )}
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+          ))}
         </div>
-        </div>
-      </main>
+      )}
 
       {showModal && (
-        <MeetingScheduleModal
-          groups={groups}
-          onClose={() => setShowModal(false)}
-          onScheduled={fetchUpcoming}
-        />
+        <MeetingScheduleModal groups={groups} onClose={() => setShowModal(false)} onScheduled={fetchUpcoming} />
       )}
-
       {editing && (
-        <MeetingScheduleModal
-          groups={groups}
-          editingSession={editing.session}
-          mode={editing.mode}
-          onClose={() => setEditing(null)}
-          onScheduled={fetchUpcoming}
-        />
+        <MeetingScheduleModal groups={groups} editingSession={editing.session} mode={editing.mode}
+          onClose={() => setEditing(null)} onScheduled={fetchUpcoming} />
       )}
-    </div>
+    </AppShell>
   )
 }
 

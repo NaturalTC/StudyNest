@@ -1,97 +1,83 @@
 import ReactMarkdown from 'react-markdown'
+import { Sparkles } from 'lucide-react'
+import { Avatar } from './ui'
 
-function ChatMessage({ message, isOwn }) {
+const MD = {
+  strong: ({ children }) => <strong className="font-semibold text-ink">{children}</strong>,
+  ul:     ({ children }) => <ul className="mb-2 mt-1 list-disc space-y-0.5 pl-4">{children}</ul>,
+  ol:     ({ children }) => <ol className="mb-2 mt-1 list-decimal space-y-1 pl-4">{children}</ol>,
+  li:     ({ children }) => <li className="leading-snug">{children}</li>,
+  p:      ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
+  h1:     ({ children }) => <h1 className="mb-1 text-base font-bold text-ink">{children}</h1>,
+  h2:     ({ children }) => <h2 className="mb-1 text-sm font-bold text-ink">{children}</h2>,
+  h3:     ({ children }) => <h3 className="mb-1 text-sm font-semibold text-ink">{children}</h3>,
+  code:   ({ children }) => <code className="rounded bg-sunken px-1 py-0.5 font-mono text-xs">{children}</code>,
+  hr:     () => <hr className="my-2 border-line" />,
+}
+
+/**
+ * One chat line. `grouped` = same sender as the message above, so the
+ * avatar and name are dropped and the spacing tightens.
+ */
+function ChatMessage({ message, isOwn, avatarSrc, grouped = false }) {
   const isSystem = message.sender === 'system'
   const isAI     = message.sender === 'AI Assistant'
 
   if (isSystem) {
     return (
-      <div className="flex justify-center my-2">
-        <span className="text-xs text-wsu-slate bg-wsu-mist px-4 py-1 rounded-full">
-          {message.text}
-        </span>
+      <div className="my-4 flex items-center gap-3 text-2xs font-semibold text-muted">
+        <span className="h-px flex-1 bg-line" />
+        {message.text}
+        <span className="h-px flex-1 bg-line" />
       </div>
     )
   }
 
   if (isAI) {
     return (
-      <div className="flex gap-3 mb-4">
-        <div className="w-8 h-8 rounded-full bg-violet-100 dark:bg-violet-900/40 border border-violet-200 dark:border-violet-700 flex items-center justify-center text-xs font-bold text-violet-600 dark:text-violet-400 flex-shrink-0 mt-1">
-          AI
-        </div>
-        <div className="flex flex-col max-w-[85%]">
-          <div className="flex items-center gap-2 mb-1">
-            <span className="text-xs font-semibold text-violet-700 dark:text-violet-400">AI Assistant</span>
-            <span className="text-xs text-gray-400">{message.timestamp}</span>
-          </div>
-          <div className="px-4 py-3 rounded-2xl rounded-tl-none text-sm leading-relaxed bg-violet-50 dark:bg-violet-900/20 text-gray-800 dark:text-gray-100 border border-violet-100 dark:border-violet-800">
-            <ReactMarkdown
-              components={{
-                strong: ({ children }) => (
-                  <strong className="font-semibold text-violet-900 dark:text-violet-200">{children}</strong>
-                ),
-                ul: ({ children }) => (
-                  <ul className="list-disc pl-4 mt-1 mb-2 space-y-0.5">{children}</ul>
-                ),
-                ol: ({ children }) => (
-                  <ol className="list-decimal pl-4 mt-1 mb-2 space-y-1">{children}</ol>
-                ),
-                li: ({ children }) => (
-                  <li className="leading-snug">{children}</li>
-                ),
-                p: ({ children }) => (
-                  <p className="mb-2 last:mb-0">{children}</p>
-                ),
-                h1: ({ children }) => (
-                  <h1 className="text-base font-bold mb-1 text-violet-900 dark:text-violet-200">{children}</h1>
-                ),
-                h2: ({ children }) => (
-                  <h2 className="text-sm font-semibold mb-1 text-violet-900 dark:text-violet-200">{children}</h2>
-                ),
-                h3: ({ children }) => (
-                  <h3 className="text-sm font-semibold mb-1 text-violet-800 dark:text-violet-300">{children}</h3>
-                ),
-                code: ({ children }) => (
-                  <code className="bg-violet-100 dark:bg-violet-900/50 px-1 py-0.5 rounded text-xs font-mono">{children}</code>
-                ),
-                hr: () => (
-                  <hr className="my-2 border-violet-200 dark:border-violet-700" />
-                ),
-              }}
-            >
-              {message.text}
-            </ReactMarkdown>
+      <div className={`flex gap-3 ${grouped ? 'mt-1' : 'mt-5'}`}>
+        <span className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-lamp-soft text-lamp ${grouped ? 'invisible' : ''}`}>
+          <Sparkles className="h-4 w-4" />
+        </span>
+        <div className="min-w-0 max-w-[85%]">
+          {!grouped && (
+            <p className="mb-1 flex items-baseline gap-2">
+              <span className="text-xs font-bold text-ink">Study assistant</span>
+              <span className="text-2xs text-muted">{message.timestamp}</span>
+            </p>
+          )}
+          <div className="rounded-xl rounded-tl-sm border border-lamp/30 bg-lamp-soft/50 px-3.5 py-2.5 text-sm leading-relaxed text-ink">
+            <ReactMarkdown components={MD}>{message.text}</ReactMarkdown>
           </div>
         </div>
       </div>
     )
   }
 
+  if (isOwn) {
+    return (
+      <div className={`flex flex-col items-end ${grouped ? 'mt-1' : 'mt-5'}`}>
+        {!grouped && <span className="mb-1 text-2xs text-muted">{message.timestamp}</span>}
+        <div className="max-w-[80%] whitespace-pre-wrap break-words rounded-xl rounded-tr-sm bg-action px-3.5 py-2 text-sm leading-relaxed text-white dark:text-owl">
+          {message.text}
+        </div>
+      </div>
+    )
+  }
+
   return (
-    <div className={`flex gap-3 mb-4 ${isOwn ? 'flex-row-reverse' : 'flex-row'}`}>
-
-      {/* Avatar — hidden for own messages */}
-      {!isOwn && (
-        <div className="w-8 h-8 rounded-full bg-wsu-navy text-white flex items-center justify-center text-sm font-bold flex-shrink-0 shadow-sm">
-          {message.sender.charAt(0).toUpperCase()}
-        </div>
-      )}
-
-      {/* Bubble */}
-      <div className={`flex flex-col max-w-[75%] ${isOwn ? 'items-end' : 'items-start'}`}>
-        <div className={`flex items-center gap-2 mb-1 ${isOwn ? 'flex-row-reverse' : 'flex-row'}`}>
-          <span className="text-xs font-semibold text-wsu-navy">
-            {isOwn ? 'You' : message.sender}
-          </span>
-          <span className="text-xs text-gray-400">{message.timestamp}</span>
-        </div>
-
-        <div className={`px-4 py-3 rounded-2xl text-sm leading-relaxed
-          ${isOwn
-            ? 'bg-blue-700 text-white rounded-tr-none'
-            : 'bg-white dark:bg-gray-700 text-wsu-navy dark:text-gray-100 border border-gray-100 dark:border-gray-600 shadow-sm rounded-tl-none'}`}
-        >
+    <div className={`flex gap-3 ${grouped ? 'mt-1' : 'mt-5'}`}>
+      <div className="w-8 flex-shrink-0">
+        {!grouped && <Avatar name={message.sender} src={avatarSrc} size="sm" />}
+      </div>
+      <div className="min-w-0 max-w-[80%]">
+        {!grouped && (
+          <p className="mb-1 flex items-baseline gap-2">
+            <span className="text-xs font-bold text-ink">{message.sender}</span>
+            <span className="text-2xs text-muted">{message.timestamp}</span>
+          </p>
+        )}
+        <div className="w-fit whitespace-pre-wrap break-words rounded-xl rounded-tl-sm border border-line bg-surface px-3.5 py-2 text-sm leading-relaxed text-ink">
           {message.text}
         </div>
       </div>

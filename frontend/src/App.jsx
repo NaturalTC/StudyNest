@@ -1,6 +1,7 @@
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { useAuth } from './context/AuthContext'
 import ProtectedRoute from './components/ProtectedRoute'
+import { FullPageSpinner } from './components/ui'
 import Home from './pages/Home'
 import Login from './pages/Login'
 import Register from './pages/Register'
@@ -29,11 +30,7 @@ function SetupRoute({ children }) {
   const token = localStorage.getItem('token')
 
   if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-wsu-chalk">
-        <div className="animate-spin w-8 h-8 border-4 border-blue-700 border-t-transparent rounded-full" />
-      </div>
-    )
+    return <FullPageSpinner />
   }
 
   if (!token) return <Navigate to="/login" replace />

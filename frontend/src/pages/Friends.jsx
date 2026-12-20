@@ -1,35 +1,12 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
-import AppHeader from '../components/AppHeader'
+import { Search, X, MessageCircle, UserPlus, Users } from 'lucide-react'
+import AppShell from '../components/AppShell'
+import { Avatar, PageHeader, EmptyState, Spinner, Modal } from '../components/ui'
 import api from '../api/axios'
-import campusPhoto from '../assets/UHallSept2018_3-X3.jpg'
-
-function initials(name = '') {
-  const parts = name.trim().split(' ')
-  return parts.length >= 2
-    ? `${parts[0][0]}${parts[parts.length - 1][0]}`
-    : name[0]?.toUpperCase() ?? '?'
-}
-
-const AVATAR_COLORS = [
-  'bg-blue-700', 'bg-indigo-600', 'bg-violet-600',
-  'bg-emerald-600', 'bg-teal-600', 'bg-cyan-600',
-  'bg-rose-600', 'bg-orange-600', 'bg-pink-600',
-]
-function avatarColor(id) {
-  return AVATAR_COLORS[(id ?? 0) % AVATAR_COLORS.length]
-}
 
 function ProfileModal({ person, onClose, onAction, friendState }) {
-  const ref      = useRef(null)
   const navigate = useNavigate()
-
-  useEffect(() => {
-    const handler = (e) => { if (ref.current && !ref.current.contains(e.target)) onClose() }
-    document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
-  }, [onClose])
-
   const { status, direction } = friendState ?? {}
   const [loading, setLoading] = useState(false)
 
@@ -39,109 +16,59 @@ function ProfileModal({ person, onClose, onAction, friendState }) {
   }
 
   return (
-    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center px-6 backdrop-blur-sm">
-      <div ref={ref} className="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-sm p-6 animate-fade-up">
-        <div className="flex justify-end mb-2">
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 text-2xl leading-none">×</button>
-        </div>
-
-        <div className="flex flex-col items-center text-center gap-2">
-          {person.profilePicURL ? (
-            <img src={person.profilePicURL} alt={person.name} className="w-16 h-16 rounded-2xl object-cover shadow" />
-          ) : (
-            <div className={`w-16 h-16 rounded-2xl ${avatarColor(person.profileId)} flex items-center justify-center text-white font-display font-bold text-2xl shadow`}>
-              {initials(person.name)}
-            </div>
-          )}
-          <div>
-            <h2 className="font-display text-xl text-wsu-navy dark:text-white font-bold">{person.name}</h2>
-            <div className="flex items-center justify-center gap-2 mt-1 flex-wrap">
-              {person.major && <span className="text-sm text-wsu-slate dark:text-gray-400">{person.major}</span>}
-              {person.year && (
-                <span className="text-xs font-semibold bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 px-2 py-0.5 rounded-full">
-                  {person.year}
-                </span>
-              )}
-            </div>
-          </div>
-          {person.bio && (
-            <p className="text-sm text-wsu-slate dark:text-gray-400 leading-relaxed px-2">{person.bio}</p>
-          )}
-          {person.sharedGroupName && (
-            <span className="text-xs text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/20 px-3 py-1 rounded-full font-medium">
-              In {person.sharedGroupName}
-            </span>
-          )}
-        </div>
-
-        <div className="mt-6">
-          {status === 'ACCEPTED' ? (
-            <div className="flex flex-col gap-3">
-              <button
-                onClick={() => navigate(`/dm/${person.profileId}`)}
-                className="w-full py-3 rounded-xl text-sm font-semibold bg-blue-700 text-white hover:bg-blue-800 transition-all"
-              >
-                Message
-              </button>
-              <button disabled={loading} onClick={() => handle('remove')}
-                className="w-full py-3 rounded-xl text-sm font-semibold text-red-500 border border-red-200 dark:border-red-800 hover:bg-red-50 dark:hover:bg-red-900/20 transition-all disabled:opacity-60">
-                Remove Friend
-              </button>
-            </div>
-          ) : status === 'PENDING' && direction === 'SENT' ? (
-            <button disabled={loading} onClick={() => handle('cancel')}
-              className="w-full py-3 rounded-xl text-sm font-semibold border border-gray-200 dark:border-gray-700 text-wsu-slate dark:text-gray-300 hover:bg-wsu-mist dark:hover:bg-gray-700 transition-all disabled:opacity-60">
-              Cancel Request
-            </button>
-          ) : status === 'PENDING' && direction === 'RECEIVED' ? (
-            <div className="flex gap-3">
-              <button disabled={loading} onClick={() => handle('accept')}
-                className="flex-1 py-3 rounded-xl text-sm font-semibold bg-blue-700 text-white hover:bg-blue-800 transition-all disabled:opacity-60">
-                Accept
-              </button>
-              <button disabled={loading} onClick={() => handle('decline')}
-                className="flex-1 py-3 rounded-xl text-sm font-semibold border border-gray-200 dark:border-gray-700 text-wsu-slate dark:text-gray-300 hover:bg-wsu-mist dark:hover:bg-gray-700 transition-all disabled:opacity-60">
-                Decline
-              </button>
-            </div>
-          ) : (
-            <button disabled={loading} onClick={() => handle('add')}
-              className="w-full py-3 rounded-xl text-sm font-semibold bg-blue-700 text-white hover:bg-blue-800 transition-all disabled:opacity-60">
-              {loading ? 'Sending…' : '+ Add Friend'}
-            </button>
-          )}
-        </div>
+    <Modal size="sm" onClose={onClose} header={
+      <div className="flex justify-end px-3 pt-3">
+        <button onClick={onClose} className="rounded-lg p-2 text-muted hover:bg-sunken hover:text-ink" aria-label="Close"><X className="h-5 w-5" /></button>
       </div>
-    </div>
+    }>
+      <div className="-mt-4 flex flex-col items-center text-center">
+        <Avatar name={person.name} src={person.profilePicURL} size="xl" />
+        <h2 className="mt-4 font-display text-2xl font-semibold text-ink">{person.name}</h2>
+        <p className="mt-1 text-sm text-muted">{[person.major, person.year].filter(Boolean).join(', ')}</p>
+        {person.bio && <p className="mt-3 text-sm leading-relaxed text-ink/80">{person.bio}</p>}
+        {person.sharedGroupName && (
+          <span className="chip mt-3 bg-good-soft text-good"><Users className="h-3 w-3" /> Also in {person.sharedGroupName}</span>
+        )}
+      </div>
+
+      <div className="mt-6">
+        {status === 'ACCEPTED' ? (
+          <div className="flex flex-col gap-2">
+            <button onClick={() => navigate(`/dm/${person.profileId}`)} className="btn-primary w-full"><MessageCircle className="h-4 w-4" /> Message</button>
+            <button disabled={loading} onClick={() => handle('remove')} className="btn-ghost w-full text-bad hover:bg-bad-soft hover:text-bad">Remove friend</button>
+          </div>
+        ) : status === 'PENDING' && direction === 'SENT' ? (
+          <button disabled={loading} onClick={() => handle('cancel')} className="btn-secondary w-full">Cancel request</button>
+        ) : status === 'PENDING' && direction === 'RECEIVED' ? (
+          <div className="flex gap-2">
+            <button disabled={loading} onClick={() => handle('decline')} className="btn-secondary flex-1">Decline</button>
+            <button disabled={loading} onClick={() => handle('accept')} className="btn-primary flex-1">Accept</button>
+          </div>
+        ) : (
+          <button disabled={loading} onClick={() => handle('add')} className="btn-primary w-full">
+            <UserPlus className="h-4 w-4" /> {loading ? 'Sending…' : 'Add friend'}
+          </button>
+        )}
+      </div>
+    </Modal>
   )
 }
 
-function PersonCard({ person, onTap, badge, actionSlot }) {
+function PersonRow({ person, onTap, badge, actionSlot }) {
   return (
-    <div
-      onClick={() => onTap(person)}
-      className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm p-4 flex items-center gap-3 hover:shadow-md hover:border-blue-100 dark:hover:border-blue-800 cursor-pointer transition-all duration-200"
-    >
-      {person.profilePicURL ? (
-        <img src={person.profilePicURL} alt={person.name} className="w-11 h-11 rounded-xl object-cover flex-shrink-0" />
-      ) : (
-        <div className={`w-11 h-11 rounded-xl ${avatarColor(person.profileId)} flex items-center justify-center text-white font-display font-bold text-base flex-shrink-0`}>
-          {initials(person.name)}
-        </div>
-      )}
-      <div className="flex-1 min-w-0">
-        <p className="font-semibold text-wsu-navy dark:text-white text-sm leading-snug truncate">{person.name}</p>
-        <p className="text-xs text-wsu-slate dark:text-gray-400 mt-0.5 truncate">
-          {[person.major, person.year].filter(Boolean).join(' · ')}
-        </p>
-        {badge && (
-          <span className="inline-block text-xs text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/20 px-2 py-0.5 rounded-full font-medium mt-1 truncate max-w-full">
-            {badge}
+    <li className="flex items-center gap-3 px-4 py-3 sm:px-5">
+      <button onClick={() => onTap(person)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+        <Avatar name={person.name} src={person.profilePicURL} size="md" />
+        <span className="min-w-0">
+          <span className="block truncate text-sm font-bold text-ink hover:text-action">{person.name}</span>
+          <span className="block truncate text-xs text-muted">
+            {[person.major, person.year].filter(Boolean).join(', ')}
+            {badge && <span className="text-good">{person.major || person.year ? ', ' : ''}{badge}</span>}
           </span>
-        )}
-      </div>
-      {actionSlot && <div onClick={e => e.stopPropagation()}>{actionSlot}</div>}
-    </div>
+        </span>
+      </button>
+      {actionSlot && <div className="flex-shrink-0">{actionSlot}</div>}
+    </li>
   )
 }
 
@@ -245,217 +172,109 @@ function Friends() {
     { id: 'friends',     label: 'Friends',            count: friends.length },
     { id: 'requests',    label: 'Requests',            count: incoming.length },
     { id: 'sent',        label: 'Sent',                count: outgoing.length },
-    { id: 'suggestions', label: 'People You May Know', count: suggestions.length },
+    { id: 'suggestions', label: 'Suggested',          count: suggestions.length },
   ]
-
-  const empty = (msg, sub) => (
-    <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm px-6 py-14 text-center">
-      <p className="text-wsu-navy dark:text-white font-semibold mb-1">{msg}</p>
-      {sub && <p className="text-wsu-slate dark:text-gray-400 text-sm">{sub}</p>}
-    </div>
-  )
 
   const listData = activeTab === 'friends'     ? friends
                  : activeTab === 'requests'    ? incoming
                  : activeTab === 'sent'        ? outgoing
                  : suggestions
 
+  const EMPTY = {
+    friends:     ['No friends yet', 'Search for a classmate by name, or check Suggested for people in your groups.'],
+    requests:    ['No requests waiting', 'When someone adds you, it shows up here.'],
+    sent:        ['No pending requests', 'Requests you send stay here until they accept.'],
+    suggestions: ['No suggestions yet', 'Join a study group and we’ll suggest people from it.'],
+  }
+
   return (
-    <div
-      className="flex flex-col min-h-screen bg-cover bg-center bg-fixed transition-colors duration-300"
-      style={{ backgroundImage: `url(${campusPhoto})` }}
-    >
-      <AppHeader />
+    <AppShell>
+      <PageHeader title="Friends" subtitle="Keep up with classmates from your courses and groups." />
 
-      <main className="flex-1 pt-16">
+      <div className="relative mb-6">
+        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+        <input type="search" aria-label="Search students by name" placeholder="Search students by name"
+          className="form-input pl-10" value={search} onChange={e => setSearch(e.target.value)} />
+        {search && (
+          <button onClick={() => setSearch('')} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-muted hover:text-ink" aria-label="Clear search">
+            <X className="h-4 w-4" />
+          </button>
+        )}
+      </div>
 
-        {/* ── Hero Banner ── */}
-        <div className="relative bg-gradient-to-br from-wsu-navy/75 via-blue-900/75 to-blue-800/75 text-white overflow-hidden">
-          <div className="relative max-w-5xl mx-auto px-6 py-16">
-            <div className="flex flex-col md:flex-row items-start md:items-end justify-between gap-6">
-              <div>
-                <h1 className="font-display text-3xl md:text-4xl font-bold leading-tight">Friends</h1>
-                <p className="text-blue-200 mt-1 text-sm">Connect with classmates from your courses and study groups.</p>
-              </div>
-              <div className="bg-white/10 border border-white/20 backdrop-blur-sm rounded-2xl px-6 py-4 min-w-[200px] text-center flex-shrink-0 self-center md:self-auto">
-                <p className="text-xs text-blue-200 font-semibold uppercase tracking-wider mb-1">Friends</p>
-                <p className="font-display text-4xl font-bold text-white">{friends.length}</p>
-                <p className="text-xs text-blue-200 mt-1">connected</p>
-                <span className="inline-block mt-2 text-xs font-semibold px-3 py-1 rounded-full bg-white/20 text-white">
-                  {incoming.length > 0 ? `${incoming.length} pending` : 'no requests'}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="max-w-5xl mx-auto px-6 pt-8 pb-6">
-
-          {/* Search */}
-          <div className="relative mb-6">
-            <svg className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
-            <input
-              type="text"
-              placeholder="Search by name…"
-              className="form-input !pl-10 !py-2.5"
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-            />
-            {search && (
-              <button
-                onClick={() => setSearch('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 text-lg leading-none"
-              >×</button>
-            )}
-          </div>
-
-          {searchResults !== null ? (
-            <>
-              <p className="text-sm text-wsu-slate dark:text-gray-400 mb-4">
-                {searchLoading ? 'Searching…' : `${searchResults.length} result${searchResults.length !== 1 ? 's' : ''} for "${search}"`}
-              </p>
-              {searchLoading ? (
-                <div className="flex justify-center py-12">
-                  <div className="animate-spin w-7 h-7 border-4 border-blue-700 border-t-transparent rounded-full" />
-                </div>
-              ) : searchResults.length === 0 ? (
-                empty('No users found', `No one matched "${search}".`)
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {searchResults.map(person => (
-                    <PersonCard
-                      key={person.profileId}
-                      person={person}
-                      onTap={setSelected}
-                      badge={person.sharedGroupName ? `In ${person.sharedGroupName}` : null}
-                    />
-                  ))}
-                </div>
-              )}
-            </>
+      {searchResults !== null ? (
+        <>
+          <p className="mb-3 text-sm text-muted" aria-live="polite">
+            {searchLoading ? 'Searching…' : `${searchResults.length} ${searchResults.length === 1 ? 'result' : 'results'} for “${search}”`}
+          </p>
+          {searchLoading ? (
+            <div className="flex justify-center py-12"><Spinner /></div>
+          ) : searchResults.length === 0 ? (
+            <div className="panel"><EmptyState icon={Search} title="Nobody by that name" body="Check the spelling, or try a first name only." /></div>
           ) : (
-            <>
-              <div className="flex gap-1 mb-5 flex-wrap">
-                {tabs.map(tab => (
-                  <button
-                    key={tab.id}
-                    onClick={() => setActiveTab(tab.id)}
-                    className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all duration-200 flex items-center gap-1.5 ${
-                      activeTab === tab.id
-                        ? 'bg-blue-700 text-white shadow-sm'
-                        : 'bg-white dark:bg-gray-800 text-wsu-slate dark:text-gray-300 border border-gray-200 dark:border-gray-700 hover:bg-wsu-mist dark:hover:bg-gray-700'
-                    }`}
-                  >
-                    {tab.label}
-                    {tab.count > 0 && (
-                      <span className={`text-xs font-bold px-1.5 py-0.5 rounded-full ${
-                        activeTab === tab.id
-                          ? 'bg-white/25 text-white'
-                          : tab.id === 'requests'
-                            ? 'bg-red-500 text-white'
-                            : 'bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300'
-                      }`}>
-                        {tab.count}
-                      </span>
-                    )}
-                  </button>
-                ))}
-              </div>
-
-              {loading ? (
-                <div className="flex justify-center py-24">
-                  <div className="animate-spin w-8 h-8 border-4 border-blue-700 border-t-transparent rounded-full" />
-                </div>
-              ) : listData.length === 0 ? (
-                <>
-                  {activeTab === 'friends'     && empty('No friends yet', 'Browse your course rosters or search by name above to connect with classmates.')}
-                  {activeTab === 'requests'    && empty('No pending requests', "You're all caught up.")}
-                  {activeTab === 'sent'        && empty('No sent requests', 'Send friend requests from your course rosters.')}
-                  {activeTab === 'suggestions' && empty('No suggestions yet', 'Join study groups to discover classmates.')}
-                </>
-              ) : (
-                <div className={activeTab === 'requests' || activeTab === 'sent' ? 'space-y-3' : 'grid grid-cols-1 sm:grid-cols-2 gap-3'}>
-                  {activeTab === 'friends' && friends.map(f => (
-                    <PersonCard
-                      key={f.friendshipId}
-                      person={f}
-                      onTap={setSelected}
-                      actionSlot={
-                        <button
-                          onClick={() => navigate(`/dm/${f.profileId}`)}
-                          className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-blue-700 text-white hover:bg-blue-800 transition-colors whitespace-nowrap"
-                        >
-                          Message
-                        </button>
-                      }
-                    />
-                  ))}
-
-                  {activeTab === 'requests' && incoming.map(f => (
-                    <PersonCard
-                      key={f.friendshipId}
-                      person={f}
-                      onTap={setSelected}
-                      actionSlot={
-                        <div className="flex gap-2">
-                          <button disabled={actionLoading === f.profileId} onClick={() => handleAction(f, 'accept')}
-                            className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-blue-700 text-white hover:bg-blue-800 transition-colors disabled:opacity-60">
-                            Accept
-                          </button>
-                          <button disabled={actionLoading === f.profileId} onClick={() => handleAction(f, 'decline')}
-                            className="text-xs font-semibold px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 text-wsu-slate dark:text-gray-300 hover:bg-wsu-mist dark:hover:bg-gray-700 transition-colors disabled:opacity-60">
-                            Decline
-                          </button>
-                        </div>
-                      }
-                    />
-                  ))}
-
-                  {activeTab === 'sent' && outgoing.map(f => (
-                    <PersonCard
-                      key={f.friendshipId}
-                      person={f}
-                      onTap={setSelected}
-                      actionSlot={
-                        <span className="text-xs font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 px-2.5 py-1 rounded-full whitespace-nowrap">
-                          Pending
-                        </span>
-                      }
-                    />
-                  ))}
-
-                  {activeTab === 'suggestions' && suggestions.map(s => (
-                    <PersonCard
-                      key={s.profileId}
-                      person={s}
-                      onTap={setSelected}
-                      badge={s.sharedGroupName ? `In ${s.sharedGroupName}` : null}
-                      actionSlot={
-                        <button disabled={actionLoading === s.profileId} onClick={() => handleAction(s, 'add')}
-                          className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-blue-700 text-white hover:bg-blue-800 transition-colors disabled:opacity-60 whitespace-nowrap">
-                          + Add
-                        </button>
-                      }
-                    />
-                  ))}
-                </div>
-              )}
-            </>
+            <ul className="panel divide-y divide-line">
+              {searchResults.map(person => (
+                <PersonRow key={person.profileId} person={person} onTap={setSelected}
+                  badge={person.sharedGroupName ? `in ${person.sharedGroupName}` : null} />
+              ))}
+            </ul>
           )}
-        </div>
-      </main>
+        </>
+      ) : (
+        <>
+          <div className="seg mb-5 max-w-full overflow-x-auto" role="tablist">
+            {tabs.map(tab => (
+              <button key={tab.id} role="tab" aria-selected={activeTab === tab.id} onClick={() => setActiveTab(tab.id)}
+                className={`seg-btn flex items-center gap-1.5 ${activeTab === tab.id ? 'seg-on' : ''}`}>
+                {tab.label}
+                {tab.count > 0 && (
+                  <span className={`rounded-full px-1.5 text-2xs font-bold ${tab.id === 'requests' ? 'bg-bad text-white' : 'bg-line text-ink'}`}>{tab.count}</span>
+                )}
+              </button>
+            ))}
+          </div>
+
+          {loading ? (
+            <div className="flex justify-center py-24"><Spinner className="h-8 w-8" /></div>
+          ) : listData.length === 0 ? (
+            <div className="panel"><EmptyState icon={Users} title={EMPTY[activeTab][0]} body={EMPTY[activeTab][1]} /></div>
+          ) : (
+            <ul className="panel divide-y divide-line">
+              {activeTab === 'friends' && friends.map(f => (
+                <PersonRow key={f.friendshipId} person={f} onTap={setSelected}
+                  actionSlot={<button onClick={() => navigate(`/dm/${f.profileId}`)} className="btn-secondary btn-sm"><MessageCircle className="h-3.5 w-3.5" /> Message</button>} />
+              ))}
+              {activeTab === 'requests' && incoming.map(f => (
+                <PersonRow key={f.friendshipId} person={f} onTap={setSelected}
+                  actionSlot={
+                    <div className="flex gap-1.5">
+                      <button disabled={actionLoading === f.profileId} onClick={() => handleAction(f, 'decline')} className="btn-ghost btn-sm">Decline</button>
+                      <button disabled={actionLoading === f.profileId} onClick={() => handleAction(f, 'accept')} className="btn-primary btn-sm">Accept</button>
+                    </div>
+                  } />
+              ))}
+              {activeTab === 'sent' && outgoing.map(f => (
+                <PersonRow key={f.friendshipId} person={f} onTap={setSelected}
+                  actionSlot={<span className="chip bg-sunken text-muted">Pending</span>} />
+              ))}
+              {activeTab === 'suggestions' && suggestions.map(s => (
+                <PersonRow key={s.profileId} person={s} onTap={setSelected}
+                  badge={s.sharedGroupName ? `in ${s.sharedGroupName}` : null}
+                  actionSlot={
+                    <button disabled={actionLoading === s.profileId} onClick={() => handleAction(s, 'add')} className="btn-secondary btn-sm">
+                      <UserPlus className="h-3.5 w-3.5" /> Add
+                    </button>
+                  } />
+              ))}
+            </ul>
+          )}
+        </>
+      )}
 
       {selected && (
-        <ProfileModal
-          person={selected}
-          onClose={() => setSelected(null)}
-          onAction={handleAction}
-          friendState={friendState(selected.profileId)}
-        />
+        <ProfileModal person={selected} onClose={() => setSelected(null)} onAction={handleAction} friendState={friendState(selected.profileId)} />
       )}
-    </div>
+    </AppShell>
   )
 }
 

@@ -2,54 +2,33 @@ import { Link } from 'react-router-dom'
 import OwlLogo from './OwlLogo'
 import { useAuth } from '../context/AuthContext'
 
-function Header() {
+/**
+ * Public header. `overlay` makes it transparent with light text,
+ * for sitting on top of the landing page photo.
+ */
+function Header({ overlay = false }) {
   const { profile } = useAuth()
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 bg-white/90 backdrop-blur-md border-b border-gray-100 shadow-sm">
-      <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
-
-        <Link to="/" className="flex items-center gap-3">
-          <div className="w-9 h-9 bg-wsu-navy rounded-xl flex items-center justify-center shadow">
+    <header className={`${overlay ? 'absolute text-white' : 'sticky border-b border-line bg-surface/90 text-ink backdrop-blur'} inset-x-0 top-0 z-50`}>
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8">
+        <Link to="/" className="flex items-center gap-2.5" aria-label="StudyNest home">
+          <span className={`flex h-9 w-9 items-center justify-center rounded-lg ${overlay ? 'bg-white/10 ring-1 ring-white/25 backdrop-blur' : 'bg-owl'}`}>
             <OwlLogo size={26} />
-          </div>
-          <span className="font-display text-xl text-wsu-navy hidden sm:block">
-            StudyNest
           </span>
+          <span className="font-display text-xl font-semibold tracking-tight">StudyNest</span>
         </Link>
 
-        <div className="flex items-center gap-3">
-          <Link
-            to="/leaderboard"
-            className="text-sm font-semibold px-4 py-2 rounded-lg text-wsu-navy hover:text-blue-700 transition-colors duration-200"
-          >
-            Leaderboard 🏆
-          </Link>
+        <nav className="flex items-center gap-1 sm:gap-2">
           {profile ? (
-            <Link
-              to="/profile"
-              className="bg-blue-700 hover:bg-blue-800 text-white font-semibold text-sm px-5 py-2 rounded-lg transition-all duration-200 shadow-md"
-            >
-              Go to App
-            </Link>
+            <Link to="/study-groups" className={overlay ? 'btn bg-white text-owl hover:bg-white/90' : 'btn-primary'}>Open StudyNest</Link>
           ) : (
             <>
-              <Link
-                to="/login"
-                className="text-sm font-semibold px-4 py-2 rounded-lg text-wsu-navy hover:text-blue-700 transition-colors duration-200"
-              >
-                Log In
-              </Link>
-              <Link
-                to="/register"
-                className="bg-blue-700 hover:bg-blue-800 text-white font-semibold text-sm px-5 py-2 rounded-lg transition-all duration-200 shadow-md"
-              >
-                Sign Up
-              </Link>
+              <Link to="/login" className={`btn ${overlay ? 'text-white hover:bg-white/10' : 'text-ink hover:bg-sunken'}`}>Log in</Link>
+              <Link to="/register" className={overlay ? 'btn bg-white text-owl hover:bg-white/90' : 'btn-primary'}>Sign up</Link>
             </>
           )}
-        </div>
-
+        </nav>
       </div>
     </header>
   )
