@@ -1,7 +1,7 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { useParams } from 'react-router-dom'
 import { Client } from '@stomp/stompjs'
-import { SendHorizontal, Smile, Sparkles, BellPlus, PanelRight, X, ImagePlus } from 'lucide-react'
+import { SendHorizontal, Smile, Sparkles, BellPlus, PanelRight, X, ImagePlus, Paperclip, FolderOpen } from 'lucide-react'
 import AppShell from '../components/AppShell'
 import ChatMessage from '../components/ChatMessage'
 import MembersSidebar from '../components/MembersSidebar'
@@ -9,6 +9,8 @@ import ScheduleEventModal from '../components/ScheduleEventModal'
 import GroupThumb from '../components/GroupThumb'
 import MentionPicker from '../components/MentionPicker'
 import { useMentionPicker } from '../lib/mentions'
+import GroupFilesPanel from '../components/GroupFilesPanel'
+import { FILE_ACCEPT, MAX_FILE_BYTES, isAllowedFile } from '../lib/files'
 import { Spinner } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
 import { useNotifications } from '../context/NotificationContext'
@@ -54,6 +56,9 @@ function GroupChat() {
   const [uploading,     setUploading]     = useState(false)
   const { addToast } = useToast()
   const fileInputRef   = useRef(null)
+  const [fileUploading, setFileUploading] = useState(false)
+  const [filesOpen,     setFilesOpen]     = useState(false)
+  const docInputRef    = useRef(null)
 
   const stompClientRef = useRef(null)
   const messagesEndRef = useRef(null)
@@ -90,6 +95,10 @@ function GroupChat() {
           sender: msg.sender?.name ?? msg.senderName ?? 'Unknown',
           text: msg.content,
           imageUrl: msg.imageUrl,
+          fileUrl: msg.fileUrl,
+          fileName: msg.fileName,
+          fileSize: msg.fileSize,
+          fileType: msg.fileType,
           timestamp: formatTime(msg.sentAt),
         }))
 
@@ -132,6 +141,10 @@ function GroupChat() {
             sender: dto.senderName,
             text: dto.content,
             imageUrl: dto.imageUrl,
+            fileUrl: dto.fileUrl,
+            fileName: dto.fileName,
+            fileSize: dto.fileSize,
+            fileType: dto.fileType,
             timestamp: formatTime(dto.sentAt),
           }])
         })
@@ -210,6 +223,34 @@ function GroupChat() {
     }
   }
 
+  // Documents work the same way: REST upload, then the server broadcasts the message.
+  const handleFilePicked = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    if (!isAllowedFile(file.name)) {
+      addToast({ title: "That file can't be sent", description: 'Send a PDF, Word, PowerPoint, Excel, CSV, text or zip file.', type: 'error' })
+      return
+    }
+    if (file.size > MAX_FILE_BYTES) {
+      addToast({ title: 'That file is too large', description: 'Files can be up to 10 MB.', type: 'error' })
+      return
+    }
+    const form = new FormData()
+    form.append('file', file)
+    if (input.trim()) form.append('caption', input.trim())
+    setFileUploading(true)
+    try {
+      await api.post(`/groups/${parsedGroupId}/messages/file`, form, { headers: { 'Content-Type': 'multipart/form-data' } })
+      setInput('')
+      refreshProfile()
+    } catch (err) {
+      addToast({ title: "Couldn't send the file", description: err.response?.data?.message || 'Check your connection and try again.', type: 'error' })
+    } finally {
+      setFileUploading(false)
+    }
+  }
+
   const handleEmojiSend = (emoji) => {
     sendMessage(emoji)
     refreshProfile()
@@ -243,6 +284,8 @@ function GroupChat() {
     }
   }
 
+  const closeFiles = useCallback(() => setFilesOpen(false), [])
+
   const handleKeyDown = (e) => {
     if (mentions.onKeyDown(e)) return
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -252,6 +295,7 @@ function GroupChat() {
 
   const courseCode   = group?.course?.courseCode ?? ''
   const memberCount  = group?.members?.length ?? 0
+  const sharedCount  = messages.filter(m => m.fileUrl || m.imageUrl).length
   const picByName    = Object.fromEntries((group?.members ?? []).map(m => [m.name, m.profilePicURL]))
   const memberNames  = (group?.members ?? []).map(m => m.name)
 
@@ -277,6 +321,9 @@ function GroupChat() {
             <div className="flex flex-shrink-0 items-center gap-1">
               <button onClick={() => setScheduleOpen(true)} className="btn-ghost btn-sm" aria-label="Add a reminder">
                 <BellPlus className="h-4 w-4" /><span className="hidden sm:inline">Reminder</span>
+              </button>
+              <button onClick={() => setFilesOpen(true)} className="btn-ghost btn-sm" aria-label="Shared files">
+                <FolderOpen className="h-4 w-4" /><span className="hidden sm:inline">Files</span>
               </button>
               <button onClick={() => setAiOpen(p => !p)} aria-pressed={aiOpen}
                 className={`btn-sm btn ${aiOpen ? 'bg-lamp-soft text-lamp' : 'text-muted hover:bg-sunken hover:text-ink'}`}>
@@ -357,6 +404,12 @@ function GroupChat() {
                 {uploading ? <Spinner className="h-4 w-4" /> : <ImagePlus className="h-5 w-5" />}
               </button>
               <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/gif,image/webp" className="hidden" onChange={handlePhotoPicked} />
+              <button type="button" onClick={() => docInputRef.current?.click()} disabled={!connected || fileUploading}
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-sunken hover:text-ink disabled:opacity-50"
+                aria-label={fileUploading ? 'Sending file' : 'Attach a file'}>
+                {fileUploading ? <Spinner className="h-4 w-4" /> : <Paperclip className="h-5 w-5" />}
+              </button>
+              <input ref={docInputRef} type="file" accept={FILE_ACCEPT} className="hidden" onChange={handleFilePicked} />
               <div className="relative flex min-w-0 flex-1">
               <MentionPicker {...mentions.picker} />
               <textarea
@@ -414,6 +467,10 @@ function GroupChat() {
           </div>
         )}
       </div>
+
+      {filesOpen && (
+        <GroupFilesPanel groupId={parsedGroupId} refreshKey={sharedCount} onClose={closeFiles} />
+      )}
 
       {scheduleOpen && group && (
         <ScheduleEventModal groupId={parsedGroupId} groupName={group.name}
