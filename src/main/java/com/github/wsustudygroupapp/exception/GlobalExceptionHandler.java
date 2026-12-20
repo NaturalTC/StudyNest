@@ -2,9 +2,13 @@ package com.github.wsustudygroupapp.exception;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.ErrorResponse;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -57,7 +61,7 @@ public class GlobalExceptionHandler {
 
     /**
      * Honors the status carried by a {@link ResponseStatusException} (e.g. 403 stays 403).
-     * Without this handler, the catch-all RuntimeException handler would coerce every status to 400.
+     * Without this handler, the catch-all handler below would turn every status into a 500.
      */
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<Map<String, Object>> handleResponseStatus(ResponseStatusException ex) {
@@ -70,13 +74,46 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * Catches every other RuntimeException and returns 400 with the message — kept for
-     * backwards compatibility with existing controllers that throw plain RuntimeExceptions.
-     * Prefer throwing a more specific exception when possible.
+     * Database constraint failures (duplicate keys, missing foreign keys). The exception text
+     * contains SQL, table and constraint names, so it is logged but never sent to the client.
      */
-    @ExceptionHandler(RuntimeException.class)
-    public ResponseEntity<Map<String, Object>> handleRuntimeException(RuntimeException ex) {
-        return build(HttpStatus.BAD_REQUEST, "ERROR", ex.getMessage(), ex);
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<Map<String, Object>> handleDataIntegrity(DataIntegrityViolationException ex) {
+        return build(HttpStatus.CONFLICT, "CONFLICT", "That conflicts with something that already exists.", ex);
+    }
+
+    /** Uploads over spring.servlet.multipart.max-file-size. */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<Map<String, Object>> handleUploadTooLarge(MaxUploadSizeExceededException ex) {
+        return build(HttpStatus.PAYLOAD_TOO_LARGE, "PAYLOAD_TOO_LARGE", "That file is too large.", ex);
+    }
+
+    /** Malformed or unreadable JSON body. The parser's message describes internals, so it stays in the log. */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<Map<String, Object>> handleUnreadable(HttpMessageNotReadableException ex) {
+        return build(HttpStatus.BAD_REQUEST, "VALIDATION", "The request body couldn't be read.", ex);
+    }
+
+    /**
+     * Everything else. Only the app's own plain {@code new RuntimeException("...")} messages
+     * (e.g. "Email already registered") are written for users, so only those are passed through.
+     * Any other exception (database, AWS, null pointers, libraries) may carry internal details:
+     * the client gets a generic message plus the reference, and the full error goes to the log.
+     */
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<Map<String, Object>> handleOther(Exception ex) {
+        if (ex.getClass() == RuntimeException.class) {
+            return build(HttpStatus.BAD_REQUEST, "ERROR", ex.getMessage(), ex);
+        }
+        // Spring MVC errors (405, 404 for unknown routes, 415...) keep their status, with a generic message
+        if (ex instanceof ErrorResponse errorResponse) {
+            HttpStatus status = HttpStatus.resolve(errorResponse.getStatusCode().value());
+            if (status != null && status.is4xxClientError()) {
+                return build(status, status.name(), status.getReasonPhrase(), ex);
+            }
+        }
+        return build(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL",
+                "Something went wrong on our end. Please try again.", ex);
     }
 
     private ResponseEntity<Map<String, Object>> build(HttpStatus status, String code, String message, Throwable ex) {

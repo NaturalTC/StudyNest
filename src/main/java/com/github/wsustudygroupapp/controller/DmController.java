@@ -2,6 +2,9 @@ package com.github.wsustudygroupapp.controller;
 
 import com.github.wsustudygroupapp.model.Message;
 import com.github.wsustudygroupapp.service.ChatService;
+import com.github.wsustudygroupapp.service.ChatAccessService;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.userdetails.UserDetails;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
@@ -18,14 +21,18 @@ import java.util.List;
 public class DmController {
 
     private final ChatService chatService;
+    private final ChatAccessService chatAccessService;
 
-    public DmController(ChatService chatService) {
+    public DmController(ChatService chatService, ChatAccessService chatAccessService) {
         this.chatService = chatService;
+        this.chatAccessService = chatAccessService;
     }
 
     @Operation(summary = "Get the message history for a direct message room")
     @GetMapping("/{dmRoomId}/messages")
-    public ResponseEntity<List<Message>> getDmHistory(@PathVariable String dmRoomId) {
+    public ResponseEntity<List<Message>> getDmHistory(@PathVariable String dmRoomId,
+                                                      @AuthenticationPrincipal UserDetails userDetails) {
+        chatAccessService.requireDmParticipant(userDetails.getUsername(), dmRoomId);
         return ResponseEntity.ok(chatService.getDmHistory(dmRoomId));
     }
 }

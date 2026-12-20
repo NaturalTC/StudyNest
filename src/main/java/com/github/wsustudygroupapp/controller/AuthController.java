@@ -50,7 +50,7 @@ public class AuthController {
     @PostMapping("/resend-verification")
     public ResponseEntity<String> resendVerification(@RequestBody Map<String, String> body) {
         authService.resendVerification(body.get("email"));
-        return ResponseEntity.ok("Verification email resent. Check your inbox.");
+        return ResponseEntity.ok("If that account exists and isn't verified yet, a new verification email is on its way.");
     }
 
     @Operation(summary = "Send a password reset email")
@@ -58,7 +58,7 @@ public class AuthController {
     public ResponseEntity<String> forgotPassword(@RequestBody ForgotPasswordRequest request)
     {
         authService.forgotPassword(request);
-        return ResponseEntity.ok("Password reset sent to email!");
+        return ResponseEntity.ok("If an account exists for that email, a password reset link has been sent.");
     }
 
     @Operation(summary = "Set a new password using a reset token")

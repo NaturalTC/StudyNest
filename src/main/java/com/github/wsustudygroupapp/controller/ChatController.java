@@ -1,10 +1,10 @@
 package com.github.wsustudygroupapp.controller;
 
-import com.github.wsustudygroupapp.dto.DmPresenceDTO;
 import com.github.wsustudygroupapp.dto.MessageDTO;
 import com.github.wsustudygroupapp.model.Message;
 import com.github.wsustudygroupapp.service.ActiveDmTracker;
 import com.github.wsustudygroupapp.service.ChatService;
+import com.github.wsustudygroupapp.service.ChatAccessService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.context.event.EventListener;
@@ -16,6 +16,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.web.socket.messaging.SessionDisconnectEvent;
 
 import java.time.LocalDate;
+import java.security.Principal;
 import java.time.LocalDateTime;
 
 // TODO: Brian — WebSocket message handler
@@ -29,10 +30,13 @@ public class ChatController {
 
     private final ChatService chatService;
     private final ActiveDmTracker activeDmTracker;
+    private final ChatAccessService chatAccessService;
 
-    public ChatController(ChatService chatService, ActiveDmTracker activeDmTracker) {
+    public ChatController(ChatService chatService, ActiveDmTracker activeDmTracker,
+                          ChatAccessService chatAccessService) {
         this.chatService = chatService;
         this.activeDmTracker = activeDmTracker;
+        this.chatAccessService = chatAccessService;
     }
 
     // TODO: set the sentAt timestamp on the incoming message DTO
@@ -41,18 +45,24 @@ public class ChatController {
     @Operation(summary = "Send a group chat message via WebSocket")
     @MessageMapping("/chat/{groupId}")
     @SendTo("/topic/chat/{groupId}")
-    public MessageDTO sendMessage(MessageDTO dto) {
+    public MessageDTO sendMessage(@DestinationVariable Long groupId, MessageDTO dto, Principal principal) {
+        // WebSocketAuthInterceptor has already checked the user is a member of groupId.
+        // The group comes from the path and the sender from the token, not the payload.
+        dto.setStudyGroupId(groupId);
+        dto.setDmRoomId(null);
         dto.setSentAt(LocalDateTime.now());
-        chatService.saveMessage(dto);
+        chatService.saveMessageFrom(principal.getName(), dto);
         return dto;
     }
 
     @Operation(summary = "Send a direct message via WebSocket")
     @MessageMapping("/dm/{dmRoomId}")
     @SendTo("/topic/dm/{dmRoomId}")
-    public MessageDTO sendDirectMessage(MessageDTO dto) {
+    public MessageDTO sendDirectMessage(@DestinationVariable String dmRoomId, MessageDTO dto, Principal principal) {
+        dto.setDmRoomId(dmRoomId);
+        dto.setStudyGroupId(null);
         dto.setSentAt(LocalDateTime.now());
-        chatService.saveMessage(dto);
+        chatService.saveMessageFrom(principal.getName(), dto);
         return dto;
     }
 
@@ -60,8 +70,10 @@ public class ChatController {
     @MessageMapping("/dm/enter/{dmRoomId}")
     public void enterDm(SimpMessageHeaderAccessor headerAccessor,
                         @DestinationVariable String dmRoomId,
-                        DmPresenceDTO dto) {
-        activeDmTracker.enter(headerAccessor.getSessionId(), dto.getProfileId(), dmRoomId);
+                        Principal principal) {
+        // profile id comes from the token, not the payload
+        chatAccessService.profileFor(principal.getName()).ifPresent(me ->
+                activeDmTracker.enter(headerAccessor.getSessionId(), me.getId(), dmRoomId));
     }
 
     @Operation(summary = "Mark the user as inactive in a DM room (re-enables notifications)")

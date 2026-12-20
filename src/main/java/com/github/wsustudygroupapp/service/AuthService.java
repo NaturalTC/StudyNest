@@ -8,18 +8,20 @@ import com.github.wsustudygroupapp.repository.UserRepository;
 import com.github.wsustudygroupapp.util.JwtUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.UUID;
 
 // Jose — handles all authentication logic
 // register() → validate email domain, hash password, save user + profile, send verification email
 // verify() → find user by token, mark as verified
-// login() → check credentials, check verified, return JWT
+// login() → rate-limit check, check credentials (generic error), check verified, return JWT
 
 @Slf4j
 @Service
@@ -30,6 +32,16 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JavaMailSender mailSender;
     private final JwtUtil jwtUtil;
+    private final LoginAttemptService loginAttemptService;
+
+    // Same message for unknown email and wrong password so login can't be used to probe which emails exist
+    static final String INVALID_CREDENTIALS = "Invalid email or password";
+    static final String TOO_MANY_ATTEMPTS = "Too many attempts. Try again in a few minutes.";
+
+    // BCrypt hash of a random throwaway password, created once at startup with the real encoder
+    // (so the cost factor matches). Unknown-email logins are checked against it so they take
+    // as long as a real wrong-password check and timing doesn't reveal whether the account exists.
+    private final String dummyPasswordHash;
 
     // Pull school email domain and base URL from application-local.properties
     @Value("${app.school-email-domain}")
@@ -49,12 +61,15 @@ public class AuthService {
                        ProfileRepository profileRepository,
                        PasswordEncoder passwordEncoder,
                        JavaMailSender mailSender,
-                       JwtUtil jwtUtil) {
+                       JwtUtil jwtUtil,
+                       LoginAttemptService loginAttemptService) {
         this.userRepository = userRepository;
         this.profileRepository = profileRepository;
         this.passwordEncoder = passwordEncoder;
         this.mailSender = mailSender;
         this.jwtUtil = jwtUtil;
+        this.loginAttemptService = loginAttemptService;
+        this.dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
     /*
@@ -119,7 +134,7 @@ public class AuthService {
      */
     public void verify(String token)
     {
-        log.info("verify called for token={}", token);
+        log.info("verify called");
 
         // Look up the user by their verification token — throw if the token doesn't exist
         User user = userRepository.findByVerificationToken(token)
@@ -140,18 +155,31 @@ public class AuthService {
     {
         log.info("login called for email={}", request.getEmail());
 
-        // Look up the user by email — throw if no account exists
-        User user = userRepository.findByEmail(request.getEmail())
-                .orElseThrow(() -> new RuntimeException("User not found"));
-
-        // Compare the raw password against the BCrypt hash stored in the DB
-        if (!passwordEncoder.matches(request.getPassword(), user.getPassword()))
+        // Brute-force guard — refuse outright while this email is locked out
+        if (loginAttemptService.isBlocked(request.getEmail()))
         {
-            log.warn("login rejected — invalid password for email={}", request.getEmail());
-            throw new RuntimeException("Invalid password");
+            log.warn("login rejected — too many failed attempts for email={}", request.getEmail());
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, TOO_MANY_ATTEMPTS);
         }
 
-        // Block login if they skipped email verification
+        User user = userRepository.findByEmail(request.getEmail()).orElse(null);
+
+        // Always run one BCrypt comparison — against the dummy hash when there's no such user —
+        // so unknown emails and wrong passwords look identical (same message, same timing)
+        String rawPassword = request.getPassword() == null ? "" : request.getPassword();
+        String hashToCheck = user != null ? user.getPassword() : dummyPasswordHash;
+        boolean passwordMatches = passwordEncoder.matches(rawPassword, hashToCheck);
+
+        if (user == null || !passwordMatches)
+        {
+            log.warn("login rejected — invalid credentials for email={} (userExists={})", request.getEmail(), user != null);
+            loginAttemptService.recordFailure(request.getEmail());
+            throw new RuntimeException(INVALID_CREDENTIALS);
+        }
+
+        // Password was correct, so it's safe to say the account exists and just isn't verified yet
+        // (frontend shows a "resend verification" link when this message contains "verify")
+        loginAttemptService.recordSuccess(request.getEmail());
         if (!user.isVerified())
         {
             log.warn("login rejected — unverified account for email={}", request.getEmail());
@@ -164,14 +192,23 @@ public class AuthService {
         return new AuthResponse(token, "Login successful");
     }
 
+    /*
+        Resend the verification email. Always "succeeds" from the caller's point of view —
+        unknown or already-verified accounts silently get no email, so this endpoint can't be
+        used to check whether an email is registered.
+     */
     public void resendVerification(String email) {
         log.info("resendVerification called for email={}", email);
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("No account found with that email"));
+        User user = email == null ? null : userRepository.findByEmail(email).orElse(null);
+
+        if (user == null) {
+            log.info("resendVerification — no account for email={}, not sending", email);
+            return;
+        }
 
         if (user.isVerified()) {
-            log.warn("resendVerification rejected — account already verified for email={}", email);
-            throw new RuntimeException("This account is already verified. You can log in.");
+            log.info("resendVerification — account already verified for email={}, not sending", email);
+            return;
         }
 
         String verificationToken = UUID.randomUUID().toString();
@@ -189,8 +226,13 @@ public class AuthService {
     public void forgotPassword(ForgotPasswordRequest request)
     {
         log.info("forgotPassword called for email={}", request.getEmail());
-        User user = userRepository.findByEmail(request.getEmail())
-        .orElseThrow(() -> new RuntimeException("No account found with that email"));
+        // Same response whether or not the account exists — just don't send anything if it doesn't
+        User user = request.getEmail() == null ? null : userRepository.findByEmail(request.getEmail()).orElse(null);
+        if (user == null)
+        {
+            log.info("forgotPassword — no account for email={}, not sending", request.getEmail());
+            return;
+        }
 
         // Generate a single-use reset token and save it to the user
         String resetToken = UUID.randomUUID().toString();
