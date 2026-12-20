@@ -2,6 +2,7 @@ import { useState } from 'react'
 import AuthLayout from '../components/AuthLayout'
 import { Alert } from '../components/ui'
 import { Link } from 'react-router-dom'
+import api from '../api/axios'
 
 function ForgotPassword() {
   const [email, setEmail]     = useState('')
@@ -15,16 +16,10 @@ function ForgotPassword() {
     setLoading(true)
 
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:8080'}/auth/forgot-password`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email }),
-      })
-      const text = await res.text()
-      if (!res.ok) throw new Error(text)
+      await api.post('/auth/forgot-password', { email })
       setSent(true)
     } catch (err) {
-      setError(err.message || 'Something went wrong. Please try again.')
+      setError(err.response?.data?.message || "Couldn't reach the server. Check your connection and try again.")
     } finally {
       setLoading(false)
     }

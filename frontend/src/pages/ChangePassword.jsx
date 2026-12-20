@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import api from '../api/axios'
 import AppShell from '../components/AppShell'
 import { PageHeader, Alert, PasswordInput } from '../components/ui'
 
@@ -38,24 +39,14 @@ function ChangePassword() {
 
     setLoading(true)
     try {
-      const token = localStorage.getItem('token')
-      const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:8080'}/auth/update-password`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          currentPassword: formData.currentPassword,
-          newPassword: formData.newPassword,
-        }),
+      await api.post('/auth/update-password', {
+        currentPassword: formData.currentPassword,
+        newPassword: formData.newPassword,
       })
-      const text = await res.text()
-      if (!res.ok) throw new Error(text)
       setSuccess(true)
       setTimeout(() => navigate('/study-groups'), 3000)
     } catch (err) {
-      setError(err.message || 'Something went wrong. Please try again.')
+      setError(err.response?.data?.message || "Couldn't reach the server. Check your connection and try again.")
     } finally {
       setLoading(false)
     }
