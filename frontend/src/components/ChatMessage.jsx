@@ -1,6 +1,8 @@
 import ReactMarkdown from 'react-markdown'
 import { Sparkles } from 'lucide-react'
 import { Avatar } from './ui'
+import MentionText from './MentionText'
+import { mentionsName } from '../lib/mentions'
 
 const MD = {
   strong: ({ children }) => <strong className="font-semibold text-ink">{children}</strong>,
@@ -30,7 +32,7 @@ function Photo({ src, own, onLoad }) {
   )
 }
 
-function ChatMessage({ message, isOwn, avatarSrc, grouped = false, onMediaLoad }) {
+function ChatMessage({ message, isOwn, avatarSrc, grouped = false, onMediaLoad, memberNames, myName }) {
   const isSystem = message.sender === 'system'
   const isAI     = message.sender === 'AI Assistant'
 
@@ -72,12 +74,14 @@ function ChatMessage({ message, isOwn, avatarSrc, grouped = false, onMediaLoad }
         {message.imageUrl && <div className="mb-1 max-w-[80%]"><Photo src={message.imageUrl} own onLoad={onMediaLoad} /></div>}
         {message.text && (
           <div className="max-w-[80%] whitespace-pre-wrap break-words rounded-xl rounded-tr-sm bg-action px-3.5 py-2 text-sm leading-relaxed text-white dark:text-owl">
-            {message.text}
+            <MentionText text={message.text} names={memberNames} onDark />
           </div>
         )}
       </div>
     )
   }
+
+  const mentioned = mentionsName(message.text, myName, memberNames)
 
   return (
     <div className={`flex gap-3 ${grouped ? 'mt-1' : 'mt-5'}`}>
@@ -93,8 +97,8 @@ function ChatMessage({ message, isOwn, avatarSrc, grouped = false, onMediaLoad }
         )}
         {message.imageUrl && <div className="mb-1"><Photo src={message.imageUrl} onLoad={onMediaLoad} /></div>}
         {message.text && (
-          <div className="w-fit whitespace-pre-wrap break-words rounded-xl rounded-tl-sm border border-line bg-surface px-3.5 py-2 text-sm leading-relaxed text-ink">
-            {message.text}
+          <div className={`w-fit whitespace-pre-wrap break-words rounded-xl rounded-tl-sm border px-3.5 py-2 text-sm leading-relaxed text-ink ${mentioned ? 'border-lamp/60 bg-lamp-soft/60' : 'border-line bg-surface'}`}>
+            <MentionText text={message.text} names={memberNames} me={myName} />
           </div>
         )}
       </div>
