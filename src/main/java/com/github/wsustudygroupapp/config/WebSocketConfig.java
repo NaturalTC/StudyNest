@@ -1,6 +1,7 @@
 package com.github.wsustudygroupapp.config;
 
 import org.springframework.context.annotation.Configuration;
+import org.springframework.messaging.simp.config.ChannelRegistration;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
 import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBroker;
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
@@ -18,6 +19,19 @@ import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerCo
 @Configuration // tells Spring to run this class on startup as part of app setup
 @EnableWebSocketMessageBroker // activates the full WebSocket + STOMP messaging system
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer { // lets us override the two setup methods below
+
+    private final WebSocketAuthInterceptor authInterceptor;
+
+    public WebSocketConfig(WebSocketAuthInterceptor authInterceptor) {
+        this.authInterceptor = authInterceptor;
+    }
+
+    // checks the JWT on CONNECT and access on every SUBSCRIBE / SEND
+    @Override
+    public void configureClientInboundChannel(ChannelRegistration registration) {
+        registration.interceptors(authInterceptor);
+    }
+
 
     @Override
     public void configureMessageBroker(MessageBrokerRegistry registry) {

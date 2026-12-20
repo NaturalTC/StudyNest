@@ -92,6 +92,36 @@ public class ChatService {
         return savedMessage;
     }
 
+    /**
+     * Saves a message from the authenticated WebSocket user. The sender comes from the
+     * token's email, never from the client, and the DTO's senderName is overwritten
+     * so the broadcast shows the real name.
+     */
+    public Message saveMessageFrom(String email, MessageDTO dto) {
+        Profile sender = profileRepository.findByUserEmail(email)
+                .orElseThrow(() -> new RuntimeException("Could not find profile"));
+        dto.setSenderName(sender.getName());
+
+        Message saved = new Message();
+        saved.setSender(sender);
+        saved.setContent(dto.getContent());
+        saved.setSentAt(dto.getSentAt());
+        if (dto.getDmRoomId() != null) {
+            saved.setDmRoomId(dto.getDmRoomId());
+            notifyDmRecipient(dto.getDmRoomId(), sender);
+        } else {
+            saved.setStudyGroup(studyGroupRepository.getReferenceById(dto.getStudyGroupId()));
+        }
+        messageRepository.save(saved);
+
+        try {
+            gamificationService.awardPoints(sender.getId(), 1);
+        } catch (Exception e) {
+            log.error("Failed to award points for message from profile {}: {}", sender.getId(), e.getMessage());
+        }
+        return saved;
+    }
+
     public List<Message> getDmHistory(String dmRoomId) {
         log.info("getDmHistory called for dmRoomId={}", dmRoomId);
         return messageRepository.findByDmRoomIdOrderBySentAtAsc(dmRoomId);

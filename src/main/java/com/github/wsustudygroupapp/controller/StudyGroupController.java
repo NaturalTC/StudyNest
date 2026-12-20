@@ -5,6 +5,7 @@ import com.github.wsustudygroupapp.dto.StudyGroupRequest;
 import com.github.wsustudygroupapp.model.Message;
 import com.github.wsustudygroupapp.model.StudyGroup;
 import com.github.wsustudygroupapp.service.ChatService;
+import com.github.wsustudygroupapp.service.ChatAccessService;
 import com.github.wsustudygroupapp.service.StudyGroupService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -26,8 +27,11 @@ public class StudyGroupController {
 
     private final StudyGroupService studyGroupService;
     private final ChatService chatService;
+    private final ChatAccessService chatAccessService;
 
-    public StudyGroupController(StudyGroupService studyGroupService, ChatService chatService) {
+    public StudyGroupController(StudyGroupService studyGroupService, ChatService chatService,
+                                ChatAccessService chatAccessService) {
+        this.chatAccessService = chatAccessService;
         this.studyGroupService = studyGroupService;
         this.chatService = chatService;
     }
@@ -102,7 +106,9 @@ public class StudyGroupController {
     // load chat history when user opens the group chat (consider pagination)
     @Operation(summary = "Get the chat message history for a study group")
     @GetMapping("/{groupId}/messages")
-    public ResponseEntity<List<Message>> getChatHistory(@PathVariable Long groupId) {
+    public ResponseEntity<List<Message>> getChatHistory(@PathVariable Long groupId,
+                                                        @AuthenticationPrincipal UserDetails userDetails) {
+        chatAccessService.requireGroupMember(userDetails.getUsername(), groupId);
         return ResponseEntity.ok(chatService.getHistory(groupId));
     }
 
