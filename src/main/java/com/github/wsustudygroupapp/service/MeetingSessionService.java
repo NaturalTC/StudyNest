@@ -128,9 +128,7 @@ public class MeetingSessionService {
         MeetingSession session = meetingSessionRepository.findById(sessionId)
                 .orElseThrow(() -> new ResourceNotFoundException("Meeting session not found: " + sessionId));
 
-        if (!session.getScheduledBy().getId().equals(requester.getId())) {
-            throw new IllegalArgumentException("Only the session creator can edit it");
-        }
+        requireCreatorStillInGroup(session, requester, "edit");
 
         LocalDateTime now = LocalDateTime.now();
         if (!session.getScheduledAt().isAfter(now)) {
@@ -172,9 +170,7 @@ public class MeetingSessionService {
         MeetingSession session = meetingSessionRepository.findById(sessionId)
                 .orElseThrow(() -> new ResourceNotFoundException("Meeting session not found: " + sessionId));
 
-        if (!session.getScheduledBy().getId().equals(requester.getId())) {
-            throw new IllegalArgumentException("Only the session creator can cancel it");
-        }
+        requireCreatorStillInGroup(session, requester, "cancel");
 
         StudyGroup group = session.getStudyGroup();
         LocalDateTime when = session.getScheduledAt();
@@ -186,6 +182,15 @@ public class MeetingSessionService {
                 + group.getName() + " scheduled for " + when;
         notificationService.notifyGroupMembers(group, message,
                 Notification.NotificationType.SESSION_CANCELLED, sessionIdSnapshot, requester.getId());
+    }
+
+    // throws 403 unless the requester scheduled this session and is still in its group,
+    // so someone who left can't keep moving meetings around or pinging the members
+    private void requireCreatorStillInGroup(MeetingSession session, Profile requester, String action) {
+        if (!session.getScheduledBy().getId().equals(requester.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the session creator can " + action + " it");
+        }
+        requireGroupMember(session.getStudyGroup(), requester, action + " meetings in");
     }
 
     // throws 403 if the profile is not a member of the group

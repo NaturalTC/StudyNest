@@ -341,14 +341,14 @@ class MeetingSessionServiceTest {
     }
 
     @Test
-    void rescheduleSession_notTheCreator_throwsIllegalArgumentException() {
+    void rescheduleSession_notTheCreator_throwsForbidden() {
         stubCurrentProfile();
         mockSession.setScheduledBy(otherProfile);
         when(meetingSessionRepository.findById(10L)).thenReturn(Optional.of(mockSession));
 
         MeetingRescheduleRequest req = new MeetingRescheduleRequest();
         req.setScheduledAt(FAR_FUTURE);
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(ResponseStatusException.class,
                 () -> meetingSessionService.rescheduleSession(10L, EMAIL, req));
     }
 
@@ -360,7 +360,7 @@ class MeetingSessionServiceTest {
 
         MeetingRescheduleRequest req = new MeetingRescheduleRequest();
         req.setScheduledAt(FAR_FUTURE);
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(ResponseStatusException.class,
                 () -> meetingSessionService.rescheduleSession(10L, EMAIL, req));
         verify(meetingSessionRepository, never()).save(any());
         verifyNoInteractions(notificationService);
@@ -500,12 +500,12 @@ class MeetingSessionServiceTest {
     }
 
     @Test
-    void cancelSession_notTheCreator_throwsIllegalArgumentException() {
+    void cancelSession_notTheCreator_throwsForbidden() {
         stubCurrentProfile();
         mockSession.setScheduledBy(otherProfile);
         when(meetingSessionRepository.findById(10L)).thenReturn(Optional.of(mockSession));
 
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(ResponseStatusException.class,
                 () -> meetingSessionService.cancelSession(10L, EMAIL));
     }
 
@@ -515,7 +515,7 @@ class MeetingSessionServiceTest {
         mockSession.setScheduledBy(otherProfile);
         when(meetingSessionRepository.findById(10L)).thenReturn(Optional.of(mockSession));
 
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(ResponseStatusException.class,
                 () -> meetingSessionService.cancelSession(10L, EMAIL));
         verify(meetingSessionRepository, never()).delete(any());
         verifyNoInteractions(notificationService);
@@ -542,5 +542,59 @@ class MeetingSessionServiceTest {
                 eq(mockGroup), anyString(),
                 eq(Notification.NotificationType.SESSION_CANCELLED),
                 eq(10L), eq(1L));
+    }
+
+    // ── access checks: creator only, and only while still in the group ──────
+
+    @Test
+    void rescheduleSession_notTheCreator_returns403() {
+        stubCurrentProfile();
+        mockSession.setScheduledBy(otherProfile);
+        when(meetingSessionRepository.findById(10L)).thenReturn(Optional.of(mockSession));
+        MeetingRescheduleRequest req = new MeetingRescheduleRequest();
+        req.setScheduledAt(FAR_FUTURE);
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> meetingSessionService.rescheduleSession(10L, EMAIL, req));
+        assertEquals(HttpStatus.FORBIDDEN.value(), ex.getStatusCode().value());
+    }
+
+    @Test
+    void cancelSession_notTheCreator_returns403() {
+        stubCurrentProfile();
+        mockSession.setScheduledBy(otherProfile);
+        when(meetingSessionRepository.findById(10L)).thenReturn(Optional.of(mockSession));
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> meetingSessionService.cancelSession(10L, EMAIL));
+        assertEquals(HttpStatus.FORBIDDEN.value(), ex.getStatusCode().value());
+    }
+
+    @Test
+    void rescheduleSession_creatorLeftGroup_returns403AndDoesNothing() {
+        stubCurrentProfile();
+        mockGroup.setMembers(List.of(otherProfile)); // creator (id=1) has since left
+        when(meetingSessionRepository.findById(10L)).thenReturn(Optional.of(mockSession));
+        MeetingRescheduleRequest req = new MeetingRescheduleRequest();
+        req.setScheduledAt(FAR_FUTURE);
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> meetingSessionService.rescheduleSession(10L, EMAIL, req));
+        assertEquals(HttpStatus.FORBIDDEN.value(), ex.getStatusCode().value());
+        verify(meetingSessionRepository, never()).save(any());
+        verifyNoInteractions(notificationService);
+    }
+
+    @Test
+    void cancelSession_creatorLeftGroup_returns403AndDoesNothing() {
+        stubCurrentProfile();
+        mockGroup.setMembers(List.of(otherProfile));
+        when(meetingSessionRepository.findById(10L)).thenReturn(Optional.of(mockSession));
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> meetingSessionService.cancelSession(10L, EMAIL));
+        assertEquals(HttpStatus.FORBIDDEN.value(), ex.getStatusCode().value());
+        verify(meetingSessionRepository, never()).delete(any());
+        verifyNoInteractions(notificationService);
     }
 }
