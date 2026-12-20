@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { Camera, Trash2, Check } from 'lucide-react'
+import { Camera, Trash2, Check, Lock } from 'lucide-react'
 import { Avatar, Spinner } from './ui'
 import { subjectTone, deptOf } from '../lib/subjects'
 
@@ -41,6 +41,7 @@ function StudyGroupCard({ group, joined, joinLoading, picLoading, onJoin, onLeav
 
         <div className="absolute right-2.5 top-2.5 flex items-center gap-1.5">
           {joined && <span className="chip bg-surface/90 text-good"><Check className="h-3 w-3" /> Joined</span>}
+          {!joined && group.hasPassword && <span className="chip bg-surface/90 text-muted"><Lock className="h-3 w-3" /> Private</span>}
           {isCreator && (
             <button
               onClick={(e) => { e.stopPropagation(); onDelete(group) }}

@@ -1,6 +1,7 @@
 package com.github.wsustudygroupapp.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -68,4 +69,13 @@ public class StudyGroup {
     @JsonIgnore
     @OneToMany(mappedBy = "studyGroup", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<MeetingSession> sessions;
+
+    /**
+     * Tells the frontend whether joining needs a password, without exposing the hash.
+     * Field access is used for JPA (@Id is on a field), so this getter is not persisted.
+     */
+    @JsonProperty("hasPassword")
+    public boolean hasPassword() {
+        return password != null && !password.isBlank();
+    }
 }

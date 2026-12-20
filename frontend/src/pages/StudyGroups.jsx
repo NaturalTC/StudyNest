@@ -65,6 +65,13 @@ function StudyGroups() {
 
   const handleJoin = async (group) => {
     if (joinedGroupIds.has(group.id)) return
+    // Private groups: ask for the password up front instead of failing first
+    if (group.hasPassword) {
+      setPasswordPromptGroup(group)
+      setGroupPassword('')
+      setPasswordError('')
+      return
+    }
     setJoinLoading(group.id)
     try {
       await api.post(`/groups/${group.id}/join`, {})
