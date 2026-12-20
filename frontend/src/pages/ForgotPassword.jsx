@@ -48,7 +48,7 @@ function ForgotPassword() {
             {sent ? (
               <div className="text-center">
                 <div className="bg-green-50 border border-green-200 text-green-700 text-sm rounded-lg px-4 py-3 mb-6">
-                  If an account exists for that email, a reset link is on its way. Check your WSU inbox.
+                  Reset link sent! Check your WSU email inbox.
                 </div>
                 <Link to="/login" className="text-blue-700 font-semibold hover:underline text-sm">
                   Back to Login
