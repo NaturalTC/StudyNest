@@ -84,6 +84,18 @@ class ProfileServiceTest {
     }
 
     @Test
+    void createProfile_whenProfileAlreadyExists_returnsConflictWithoutSaving() {
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(mockUser));
+        when(profileRepository.findByUserId(mockUser.getId())).thenReturn(Optional.of(new Profile()));
+
+        org.springframework.web.server.ResponseStatusException ex = assertThrows(
+                org.springframework.web.server.ResponseStatusException.class,
+                () -> profileService.createProfile(EMAIL, new ProfileRequest()));
+        assertEquals(409, ex.getStatusCode().value());
+        verify(profileRepository, never()).save(any());
+    }
+
+    @Test
     void createProfile_setsAllRequestFieldsOnNewProfile() {
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(mockUser));
         // return the profile as-is so we can assert on its fields

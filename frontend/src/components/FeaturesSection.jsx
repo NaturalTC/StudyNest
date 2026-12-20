@@ -13,7 +13,7 @@ const FEATURES = [
   { icon: MessagesSquare, title: 'Live group chat',         body: 'Messages arrive instantly and stay saved, so anyone who missed the conversation can catch up.' },
   { icon: Sparkles,       title: 'AI help inside the chat', body: 'Stuck on a problem? Ask the study assistant and the answer posts to the whole group.' },
   { icon: CalendarDays,   title: 'Meetings and reminders',  body: 'Pick a time and place, and everyone in the group gets notified.' },
-  { icon: Trophy,         title: 'Points for showing up',   body: 'Joining groups, chatting and attending sessions earn points, from Hatchling up to Wise Owl.' },
+  { icon: Trophy,         title: 'Points for showing up',   body: 'Creating and joining groups, chatting and scheduling sessions earn points, from Hatchling up to Wise Owl.' },
 ]
 
 // A static preview of the real chat UI, built from the same tokens.

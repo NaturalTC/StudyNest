@@ -2,6 +2,7 @@ import { useState } from 'react'
 import AuthLayout from '../components/AuthLayout'
 import { Alert, PasswordInput } from '../components/ui'
 import { Link, useSearchParams, useNavigate } from 'react-router-dom'
+import api from '../api/axios'
 
 function ResetPassword() {
   const [searchParams] = useSearchParams()
@@ -36,17 +37,11 @@ function ResetPassword() {
 
     setLoading(true)
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:8080'}/auth/change-password`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token, newPassword: formData.newPassword }),
-      })
-      const text = await res.text()
-      if (!res.ok) throw new Error(text)
+      await api.post('/auth/change-password', { token, newPassword: formData.newPassword })
       setSuccess(true)
       setTimeout(() => navigate('/login'), 3000)
     } catch (err) {
-      setError(err.message || 'Something went wrong. Please try again.')
+      setError(err.response?.data?.message || "Couldn't reach the server. Check your connection and try again.")
     } finally {
       setLoading(false)
     }

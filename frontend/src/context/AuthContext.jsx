@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect } from 'react'
+import { createContext, useContext, useState, useEffect, useCallback } from 'react'
 import api from '../api/axios'
 
 const AuthContext = createContext(null)
@@ -6,20 +6,32 @@ const AuthContext = createContext(null)
 export function AuthProvider({ children }) {
   const [profile, setProfile] = useState(null)
   const [loading, setLoading] = useState(true)
+  // True when the profile couldn't be loaded for a reason other than "doesn't exist"
+  // (server down or restarting, network drop). Routes show a retry screen instead of
+  // sending the user to profile setup, which would try to create a duplicate profile.
+  const [loadError, setLoadError] = useState(false)
 
-  // On mount, restore session from token
-  useEffect(() => {
+  const restore = useCallback(() => {
     const token = localStorage.getItem('token')
     if (!token) { setLoading(false); return }
-
+    setLoading(true)
+    setLoadError(false)
     api.get('/profiles')
       .then(res => setProfile(res.data))
-      .catch(() => {
-        // 404 = logged in but no profile yet — keep the token, just leave profile null
-        // 401/403 = bad token — the axios interceptor already removes it
+      .catch(err => {
+        const status = err.response?.status
+        // 404 = logged in but no profile yet: leave profile null
+        // 401 = bad token: the axios interceptor already removed it
+        if (status !== 404 && status !== 401) setLoadError(true)
       })
       .finally(() => setLoading(false))
   }, [])
+
+  // On mount, restore session from token
+  useEffect(() => {
+    const id = setTimeout(restore, 0)
+    return () => clearTimeout(id)
+  }, [restore])
 
   // Returns the profile on success, null if no profile exists yet (404)
   const login = async (token) => {
@@ -27,6 +39,7 @@ export function AuthProvider({ children }) {
     try {
       const res = await api.get('/profiles')
       setProfile(res.data)
+      setLoadError(false)
       return res.data
     } catch (err) {
       if (err.response?.status === 404) {
@@ -49,7 +62,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ profile, setProfile, refreshProfile, login, logout, loading }}>
+    <AuthContext.Provider value={{ profile, setProfile, refreshProfile, login, logout, loading, loadError, retry: restore }}>
       {children}
     </AuthContext.Provider>
   )

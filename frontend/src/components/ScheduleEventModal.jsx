@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { BellRing } from 'lucide-react'
 import { useEvents } from '../context/EventsContext'
-import { Modal, Field } from './ui'
+import { Modal, Field, Alert } from './ui'
 
 function defaultDatetime() {
   const d = new Date()
@@ -15,10 +15,12 @@ function ScheduleEventModal({ groupId, groupName, onClose }) {
   const [form, setForm]       = useState({ title: '', datetime: defaultDatetime(), notes: '' })
   const [loading, setLoading] = useState(false)
   const [done, setDone]       = useState(false)
+  const [error, setError]     = useState('')
 
   const handleSubmit = async (e) => {
     e.preventDefault()
     setLoading(true)
+    setError('')
     try {
       await addEvent(groupId, groupName, {
         title:     form.title,
@@ -27,6 +29,8 @@ function ScheduleEventModal({ groupId, groupName, onClose }) {
       })
       setDone(true)
       setTimeout(onClose, 1800)
+    } catch (err) {
+      setError(err.response?.data?.message || "Couldn't save the reminder. Check your connection and try again.")
     } finally {
       setLoading(false)
     }
@@ -43,6 +47,7 @@ function ScheduleEventModal({ groupId, groupName, onClose }) {
       ) : (
         <form onSubmit={handleSubmit} className="space-y-5">
           <p className="-mt-2 text-sm text-muted">For {groupName}</p>
+          <Alert>{error}</Alert>
           <Field label="What's it for">
             {(id) => <input id={id} type="text" required placeholder="Midterm review" className="form-input"
               value={form.title} onChange={e => setForm(p => ({ ...p, title: e.target.value }))} />}

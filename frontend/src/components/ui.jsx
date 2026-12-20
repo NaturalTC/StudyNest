@@ -145,6 +145,18 @@ export function Spinner({ className = 'w-6 h-6' }) {
   )
 }
 
+export function ConnectionProblem({ onRetry }) {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-paper px-5">
+      <div className="max-w-sm text-center">
+        <h1 className="font-display text-3xl font-semibold tracking-tight text-ink">Can't reach StudyNest</h1>
+        <p className="mt-2 text-muted">The server didn't respond. Check your connection, then try again.</p>
+        <button onClick={onRetry} className="btn-primary btn-lg mt-8">Try again</button>
+      </div>
+    </div>
+  )
+}
+
 export function FullPageSpinner() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-paper">
