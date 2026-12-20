@@ -1,202 +1,117 @@
-import { useEffect, useRef } from 'react'
+import { Link } from 'react-router-dom'
+import { Users, MessagesSquare, Sparkles, CalendarDays, Trophy } from 'lucide-react'
+import OwlLogo from './OwlLogo'
 
-// ── Mock feature data ──────────────────────────────────────────────
-// TODO: These could eventually be fetched from:
-//       GET /api/features  (if features become dynamic/admin-managed)
-//       For now this is static content.
-const features = [
-  {
-    id: 1,
-    icon: '🤖',
-    title: 'AI Study Assistant',
-    description:
-      'Get instant help on any subject with our built-in AI tutor. Ask questions, get explanations, and generate practice problems — available 24/7.',
-    color: 'bg-blue-50 dark:bg-blue-900/30',
-    accent: 'text-blue-600 dark:text-blue-400',
-  },
-  {
-    id: 2,
-    icon: '👥',
-    title: 'Study Groups',
-    description:
-      'Find or create study groups for your courses. Schedule sessions, share notes, and collaborate with classmates in real time.',
-    color: 'bg-red-50 dark:bg-red-900/30',
-    accent: 'text-wsu-crimson dark:text-red-400',
-  },
-  {
-    id: 3,
-    icon: '🏆',
-    title: 'Gamification & Rewards',
-    description:
-      'Earn points for attending sessions, helping others, and hitting study goals. Climb the leaderboard and unlock badges.',
-    color: 'bg-yellow-50 dark:bg-yellow-900/30',
-    accent: 'text-yellow-600 dark:text-yellow-400',
-  },
-  {
-    id: 4,
-    icon: '📅',
-    title: 'Smart Scheduling',
-    description:
-      'Sync your class schedule and find times that work for everyone in your group. No more back-and-forth texting.',
-    color: 'bg-green-50 dark:bg-green-900/30',
-    accent: 'text-green-600 dark:text-green-400',
-  },
-  {
-    id: 5,
-    icon: '📚',
-    title: 'Course Resources',
-    description:
-      'Access shared notes, past exams, and study guides organized by course. Contribute and give back to your community.',
-    color: 'bg-purple-50 dark:bg-purple-900/30',
-    accent: 'text-purple-600 dark:text-purple-400',
-  },
-  {
-    id: 6,
-    icon: '💬',
-    title: 'Group Messaging',
-    description:
-      'Stay connected with your study group through built-in messaging. Share links, files, and updates in one place.',
-    color: 'bg-pink-50 dark:bg-pink-900/30',
-    accent: 'text-pink-600 dark:text-pink-400',
-  },
+const STEPS = [
+  { title: 'Sign up with your WSU email', body: 'Use your @westfield.ma.edu address. We verify it so everyone here is a Westfield State student.' },
+  { title: 'Find your course', body: 'Search by course code and see the groups already studying for it, or start the first one.' },
+  { title: 'Show up together', body: 'Chat with the group, schedule a session in the library, and keep each other on track.' },
 ]
 
-function FeaturesSection() {
-  const sectionRef = useRef(null)
+const FEATURES = [
+  { icon: Users,          title: 'Groups for every course', body: 'Each group is tied to a course, so you land with people working on the same material. Lock a group with a password if you want it private.' },
+  { icon: MessagesSquare, title: 'Live group chat',         body: 'Messages arrive instantly and stay saved, so anyone who missed the conversation can catch up.' },
+  { icon: Sparkles,       title: 'AI help inside the chat', body: 'Stuck on a problem? Ask the study assistant and the answer posts to the whole group.' },
+  { icon: CalendarDays,   title: 'Meetings and reminders',  body: 'Pick a time and place, and everyone in the group gets notified.' },
+  { icon: Trophy,         title: 'Points for showing up',   body: 'Joining groups, chatting and attending sessions earn points, from Hatchling up to Wise Owl.' },
+]
 
-  // Scroll-triggered reveal animation
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add('visible')
-          }
-        })
-      },
-      { threshold: 0.15 }
-    )
-
-    const elements = sectionRef.current?.querySelectorAll('.reveal')
-    elements?.forEach((el) => observer.observe(el))
-
-    return () => observer.disconnect()
-  }, [])
-
+// A static preview of the real chat UI, built from the same tokens.
+function ChatPreview() {
+  const line = (who, text, tint, own) => (
+    <div className={`flex gap-2.5 ${own ? 'justify-end' : ''}`}>
+      {!own && <span className={`flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${tint}`}>{who}</span>}
+      <span className={`max-w-[78%] rounded-xl px-3 py-2 text-[13px] leading-snug ${own ? 'rounded-tr-sm bg-action text-white dark:text-owl' : 'rounded-tl-sm border border-line bg-surface text-ink'}`}>{text}</span>
+    </div>
+  )
   return (
-    <section
-      id="features"
-      ref={sectionRef}
-      className="py-24 px-6 bg-wsu-chalk dark:bg-gray-900 transition-colors duration-300"
-    >
-      <div className="max-w-7xl mx-auto">
-
-        {/* Section Header */}
-        <div className="text-center mb-16 reveal">
-          <span className="inline-block text-wsu-crimson font-semibold text-sm uppercase tracking-widest mb-3">
-            Everything You Need
-          </span>
-          <h2 className="section-title">
-            Built for the way students actually study
-          </h2>
-          <p className="section-subtitle mx-auto">
-            From AI-powered tutoring to group coordination and gamified rewards —
-            StudyNest has every tool to help you succeed.
-          </p>
+    <div className="panel overflow-hidden shadow-pop" aria-hidden="true">
+      <div className="flex items-center gap-3 border-b border-line px-4 py-3">
+        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#ECE6FB] font-display text-[11px] font-bold text-[#4C2F9E] dark:bg-[#2A2050] dark:text-[#C7B6FF]">MATH</span>
+        <div>
+          <p className="text-sm font-bold text-ink">Calc I problem set crew</p>
+          <p className="flex items-center gap-1.5 text-xs text-muted"><span className="h-2 w-2 rounded-full bg-good" /> Live, 3 members</p>
         </div>
-
-        {/* Feature Cards Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {features.map((feature, index) => (
-            <div
-              key={feature.id}
-              className="card reveal"
-              style={{ transitionDelay: `${index * 80}ms` }}
-            >
-              {/* Icon */}
-              <div className={`w-12 h-12 ${feature.color} rounded-xl flex items-center justify-center text-2xl mb-4`}>
-                {feature.icon}
-              </div>
-
-              {/* Title */}
-              <h3 className={`font-display text-xl font-semibold mb-2 ${feature.accent}`}>
-                {feature.title}
-              </h3>
-
-              {/* Description */}
-              <p className="text-wsu-slate dark:text-gray-400 text-sm leading-relaxed">
-                {feature.description}
-              </p>
-            </div>
-          ))}
-        </div>
-
-        {/* How It Works Section */}
-        <div id="how-it-works" className="mt-28">
-          <div className="text-center mb-14 reveal">
-            <span className="inline-block text-wsu-crimson font-semibold text-sm uppercase tracking-widest mb-3">
-              How It Works
-            </span>
-            <h2 className="section-title">Get started in minutes</h2>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {[
-              {
-                step: '01',
-                title: 'Create your account',
-                desc: 'Sign up with your WSU email and set up your student profile in under 2 minutes.',
-              },
-              {
-                step: '02',
-                title: 'Add your courses',
-                desc: 'Select the classes you are enrolled in and instantly see active study groups.',
-              },
-              {
-                step: '03',
-                title: 'Join or start a group',
-                desc: 'Connect with classmates, schedule sessions, and start studying smarter together.',
-              },
-            ].map((item, i) => (
-              <div key={i} className="reveal text-center" style={{ transitionDelay: `${i * 100}ms` }}>
-                <div className="w-14 h-14 bg-wsu-navy text-white font-display text-xl rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg">
-                  {item.step}
-                </div>
-                <h3 className="font-display text-xl text-wsu-navy dark:text-white mb-2">{item.title}</h3>
-                <p className="text-wsu-slate dark:text-gray-400 text-sm leading-relaxed">{item.desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* About Section */}
-        <div id="about" className="mt-28 reveal">
-          <div className="bg-wsu-navy rounded-3xl p-10 md:p-16 text-center relative overflow-hidden">
-            {/* Decorative background */}
-            <div className="absolute top-[-40px] right-[-40px] w-64 h-64 bg-wsu-crimson opacity-10 rounded-full blur-3xl" />
-            <div className="absolute bottom-[-40px] left-[-40px] w-64 h-64 bg-wsu-gold opacity-10 rounded-full blur-3xl" />
-
-            <div className="relative z-10">
-              <span className="inline-block text-wsu-gold font-semibold text-sm uppercase tracking-widest mb-4">
-                About StudyNest
-              </span>
-              <h2 className="font-display text-3xl md:text-4xl text-white mb-6">
-                Made by WSU students, for WSU students
-              </h2>
-              <p className="text-white/70 max-w-2xl mx-auto text-lg leading-relaxed mb-8">
-                StudyNest was built as a Software Engineering final project
-                to solve a real problem — connecting students who want to study
-                together but have no easy way to find each other.
-              </p>
-              <a href="/register" className="btn-gold inline-block px-8 py-4 rounded-xl text-base">
-                Join the Community
-              </a>
-            </div>
-          </div>
-        </div>
-
       </div>
-    </section>
+      <div className="space-y-3 bg-paper px-4 py-5">
+        {line('BL', 'Can we meet before Thursday’s quiz?', 'bg-[#F6DCE8] text-[#8A2452]')}
+        {line('SR', 'Library 2nd floor after 4 works for me', 'bg-[#D9F2E6] text-[#17663F]')}
+        {line('', 'I’ll book a room', '', true)}
+        <div className="flex gap-2.5">
+          <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-lamp-soft text-lamp"><Sparkles className="h-3.5 w-3.5" /></span>
+          <span className="max-w-[78%] rounded-xl rounded-tl-sm border border-lamp/30 bg-lamp-soft/50 px-3 py-2 text-[13px] leading-snug text-ink">
+            For nested chain rule problems, differentiate the outside function first and leave the inside alone until the end.
+          </span>
+        </div>
+      </div>
+      <div className="flex items-center gap-2 border-t border-line bg-surface px-4 py-3">
+        <span className="flex-1 rounded-lg border border-line px-3 py-2 text-[13px] text-muted">Message Calc I problem set crew</span>
+      </div>
+    </div>
+  )
+}
+
+function FeaturesSection() {
+  return (
+    <>
+      {/* How it works: a real three-step sequence, beside a preview of the product */}
+      <section id="how-it-works" className="scroll-mt-16 bg-paper px-5 py-24 sm:px-8">
+        <div className="mx-auto grid max-w-6xl items-center gap-14 lg:grid-cols-2">
+          <div>
+            <h2 className="font-display text-3xl font-semibold tracking-tight text-ink sm:text-[2.75rem] sm:leading-[1.1]">
+              From roster to study session in an afternoon
+            </h2>
+            <ol className="mt-10 space-y-8">
+              {STEPS.map((s, i) => (
+                <li key={s.title} className="flex gap-5">
+                  <span className="font-display text-3xl font-bold leading-none text-lamp">{i + 1}</span>
+                  <div>
+                    <h3 className="font-bold text-ink">{s.title}</h3>
+                    <p className="mt-1 max-w-md text-muted">{s.body}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+          <ChatPreview />
+        </div>
+      </section>
+
+      {/* What's inside */}
+      <section className="border-t border-line bg-surface px-5 py-24 sm:px-8">
+        <div className="mx-auto max-w-6xl">
+          <h2 className="max-w-xl font-display text-3xl font-semibold tracking-tight text-ink sm:text-[2.75rem] sm:leading-[1.1]">
+            What you get
+          </h2>
+          <ul className="mt-12 grid gap-x-12 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+            {FEATURES.map((f) => {
+              const Icon = f.icon
+              return (
+                <li key={f.title}>
+                  <Icon className="h-6 w-6 text-action" strokeWidth={1.75} />
+                  <h3 className="mt-4 font-bold text-ink">{f.title}</h3>
+                  <p className="mt-1.5 text-muted">{f.body}</p>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      </section>
+
+      {/* Closing call to action */}
+      <section className="bg-owl px-5 py-20 text-white sm:px-8">
+        <div className="mx-auto flex max-w-6xl flex-col items-start gap-8 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-5">
+            <OwlLogo size={56} className="flex-shrink-0" />
+            <div>
+              <h2 className="font-display text-3xl font-semibold tracking-tight">Study with the Owls.</h2>
+              <p className="mt-1 text-white/70">Made at Westfield State, for Westfield State.</p>
+            </div>
+          </div>
+          <Link to="/register" className="btn-lg btn bg-lamp text-owl hover:brightness-105">Create your account</Link>
+        </div>
+      </section>
+    </>
   )
 }
 

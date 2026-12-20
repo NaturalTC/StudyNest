@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import { CalendarCheck } from 'lucide-react'
 import { useMeetings } from '../context/MeetingsContext'
+import { Modal, Alert, Field } from './ui'
 
 const DURATION_OPTIONS = [15, 30, 45, 60, 75, 90, 120, 150, 180]
 
@@ -122,162 +124,94 @@ function MeetingScheduleModal({ groups, defaultGroupId, editingSession, mode = '
   }
 
   const heading =
-    !isEditing      ? 'Schedule Meeting'
-    : isDetailsOnly ? 'Edit Details'
-    :                 'Reschedule Meeting'
+    !isEditing      ? 'Schedule a meeting'
+    : isDetailsOnly ? 'Edit meeting details'
+    :                 'Reschedule meeting'
 
   const subheading =
-    !isEditing      ? 'Notifies all group members'
-    : isDetailsOnly ? `${editingSession.studyGroup?.name ?? 'Study group'} — time will not change`
-    :                 `${editingSession.studyGroup?.name ?? 'Study group'} — members will be notified`
+    !isEditing      ? 'Everyone in the group gets a notification.'
+    : isDetailsOnly ? `${editingSession.studyGroup?.name ?? 'Study group'}. The time stays the same.`
+    :                 `${editingSession.studyGroup?.name ?? 'Study group'}. Members will be notified of the new time.`
 
   const successText =
-    !isEditing      ? 'Meeting scheduled!'
-    : isDetailsOnly ? 'Details updated!'
-    :                 'Meeting rescheduled!'
+    !isEditing      ? 'Meeting scheduled'
+    : isDetailsOnly ? 'Details saved'
+    :                 'Meeting rescheduled'
 
   const submitText =
-    !isEditing      ? 'Schedule Meeting'
-    : isDetailsOnly ? 'Save Details'
-    :                 'Save Changes'
+    !isEditing      ? 'Schedule meeting'
+    : isDetailsOnly ? 'Save details'
+    :                 'Reschedule'
 
   return (
-    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center px-6 backdrop-blur-sm">
-      <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl w-full max-w-md animate-fade-up">
-        <div className="px-8 pt-8 pb-6">
-          <div className="flex items-start justify-between mb-6">
-            <div>
-              <h2 className="font-display text-2xl text-wsu-navy dark:text-white">{heading}</h2>
-              <p className="text-xs text-wsu-slate dark:text-gray-400 mt-0.5">{subheading}</p>
-            </div>
-            <button
-              onClick={onClose}
-              className="w-8 h-8 flex items-center justify-center rounded-xl hover:bg-wsu-mist dark:hover:bg-gray-800 text-wsu-slate dark:text-gray-400 text-xl leading-none transition-colors"
-            >
-              ×
-            </button>
-          </div>
-
-          {done ? (
-            <div className="text-center py-8">
-              <div className="text-5xl mb-4">📅</div>
-              <p className="font-semibold text-wsu-navy dark:text-white text-lg">{successText}</p>
-              <p className="text-sm text-wsu-slate dark:text-gray-400 mt-1">
-                {isDetailsOnly ? 'Your changes have been saved.' : 'All group members have been notified.'}
-              </p>
-            </div>
-          ) : (
-            <form onSubmit={handleSubmit} className="space-y-4">
-              {error && (
-                <div className="bg-red-50 dark:bg-red-900/20 rounded-lg px-3 py-2">
-                  <p className="text-sm text-red-700 dark:text-red-400">{error.message}</p>
-                  <p className="mt-1 font-mono text-[10px] text-red-500/80 dark:text-red-400/70 select-all">
-                    code: {error.code}{error.reference ? ` · ref: ${error.reference}` : ''}
-                  </p>
-                </div>
+    <Modal title={heading} size="sm" onClose={onClose}>
+      {done ? (
+        <div className="flex flex-col items-center py-8 text-center">
+          <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-good-soft text-good"><CalendarCheck className="h-6 w-6" /></span>
+          <p className="font-semibold text-ink">{successText}</p>
+          <p className="mt-1 text-sm text-muted">{isDetailsOnly ? 'Your changes are saved.' : 'Group members have been notified.'}</p>
+        </div>
+      ) : (
+        <form onSubmit={handleSubmit} className="space-y-5">
+          <p className="-mt-2 text-sm text-muted">{subheading}</p>
+          {error && (
+            <Alert>
+              {error.message}
+              {error.code !== 'CLIENT_VALIDATION' && (
+                <span className="mt-1 block select-all text-2xs opacity-75">Code {error.code}{error.reference ? `, ref ${error.reference}` : ''}</span>
               )}
+            </Alert>
+          )}
 
-              {!isEditing && (
-                <div>
-                  <label className="form-label dark:text-gray-200">Study Group</label>
-                  <select
-                    required
-                    className="form-input dark:bg-gray-800 dark:border-gray-700 dark:text-white"
-                    value={groupId}
-                    onChange={e => setGroupId(e.target.value)}
-                  >
-                    <option value="" disabled>Select a group...</option>
-                    {(groups ?? []).map(g => (
-                      <option key={g.id} value={g.id}>
-                        {g.name}{g.course?.courseCode ? ` · ${g.course.courseCode}` : ''}
+          {!isEditing && (
+            <Field label="Study group">
+              {(id) => (
+                <select id={id} required className="form-input" value={groupId} onChange={e => setGroupId(e.target.value)}>
+                  <option value="" disabled>Choose a group</option>
+                  {(groups ?? []).map(g => (
+                    <option key={g.id} value={g.id}>{g.name}{g.course?.courseCode ? ` (${g.course.courseCode})` : ''}</option>
+                  ))}
+                </select>
+              )}
+            </Field>
+          )}
+
+          {!isDetailsOnly && (
+            <Field label="Date and time">
+              {(id) => <input id={id} type="datetime-local" required className="form-input" value={datetime} onChange={e => setDatetime(e.target.value)} />}
+            </Field>
+          )}
+
+          {!isRescheduling && (
+            <>
+              <Field label="Length">
+                {(id) => (
+                  <select id={id} className="form-input" value={duration ?? ''} onChange={e => setDuration(e.target.value ? Number(e.target.value) : null)}>
+                    <option value="">Not set</option>
+                    {DURATION_OPTIONS.map(m => (
+                      <option key={m} value={m}>
+                        {m < 60 ? `${m} min` : m % 60 === 0 ? `${m / 60} hr` : `${Math.floor(m / 60)} hr ${m % 60} min`}
                       </option>
                     ))}
                   </select>
-                </div>
-              )}
-
-              {!isDetailsOnly && (
-                <div>
-                  <label className="form-label dark:text-gray-200">Date & Time</label>
-                  <input
-                    type="datetime-local"
-                    required
-                    className="form-input dark:bg-gray-800 dark:border-gray-700 dark:text-white"
-                    value={datetime}
-                    onChange={e => setDatetime(e.target.value)}
-                  />
-                </div>
-              )}
-
-              {!isRescheduling && (
-                <>
-                  <div>
-                    <label className="form-label dark:text-gray-200">
-                      Duration <span className="font-normal text-wsu-slate dark:text-gray-500">(minutes)</span>
-                    </label>
-                    <select
-                      className="form-input dark:bg-gray-800 dark:border-gray-700 dark:text-white"
-                      value={duration ?? ''}
-                      onChange={e => setDuration(e.target.value ? Number(e.target.value) : null)}
-                    >
-                      <option value="">Unspecified</option>
-                      {DURATION_OPTIONS.map(m => (
-                        <option key={m} value={m}>
-                          {m < 60 ? `${m} min` : m % 60 === 0 ? `${m / 60} hr` : `${Math.floor(m / 60)} hr ${m % 60} min`}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="form-label dark:text-gray-200">
-                      Location <span className="font-normal text-wsu-slate dark:text-gray-500">(optional)</span>
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Ely Library Rm 204 or Zoom"
-                      className="form-input dark:bg-gray-800 dark:border-gray-700 dark:text-white dark:placeholder-gray-500"
-                      value={location}
-                      onChange={e => setLocation(e.target.value)}
-                    />
-                  </div>
-
-                  <div>
-                    <label className="form-label dark:text-gray-200">
-                      Notes <span className="font-normal text-wsu-slate dark:text-gray-500">(optional)</span>
-                    </label>
-                    <textarea
-                      rows={3}
-                      placeholder="Agenda, chapters to review, things to bring..."
-                      className="form-input resize-none dark:bg-gray-800 dark:border-gray-700 dark:text-white dark:placeholder-gray-500"
-                      value={notes}
-                      onChange={e => setNotes(e.target.value)}
-                    />
-                  </div>
-                </>
-              )}
-
-              <div className="flex gap-3 pt-1">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="flex-1 py-3 rounded-xl border border-gray-200 dark:border-gray-700 text-wsu-navy dark:text-gray-200 text-sm font-semibold hover:bg-wsu-mist dark:hover:bg-gray-800 transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="flex-1 py-3 bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold rounded-xl transition-all disabled:opacity-60"
-                >
-                  {loading ? 'Saving...' : submitText}
-                </button>
-              </div>
-            </form>
+                )}
+              </Field>
+              <Field label="Where (optional)">
+                {(id) => <input id={id} type="text" placeholder="Ely Library room 204, or a Zoom link" className="form-input" value={location} onChange={e => setLocation(e.target.value)} />}
+              </Field>
+              <Field label="Notes (optional)">
+                {(id) => <textarea id={id} rows={3} placeholder="Chapters to review, what to bring" className="form-input resize-none" value={notes} onChange={e => setNotes(e.target.value)} />}
+              </Field>
+            </>
           )}
-        </div>
-      </div>
-    </div>
+
+          <div className="flex gap-3 pt-1">
+            <button type="button" onClick={onClose} className="btn-secondary flex-1">Cancel</button>
+            <button type="submit" disabled={loading} className="btn-primary flex-1">{loading ? 'Saving…' : submitText}</button>
+          </div>
+        </form>
+      )}
+    </Modal>
   )
 }
 

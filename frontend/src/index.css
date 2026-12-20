@@ -2,58 +2,114 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ── Global base styles ── */
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
+/* ── Design tokens ──────────────────────────────────────────────────
+   RGB channels so Tailwind can apply opacity (bg-owl/80 etc).
+   Owl blue is Pantone 280 C, the Westfield State brand blue. */
+:root {
+  --owl:         1 33 105;     /* #012169 */
+  --paper:       244 246 250;  /* #F4F6FA */
+  --surface:     255 255 255;
+  --sunken:      234 238 246;  /* #EAEEF6 */
+  --line:        222 228 239;  /* #DEE4EF */
+  --ink:         15 27 61;     /* #0F1B3D */
+  --muted:       84 98 130;    /* #546282 */
+  --action:      31 79 216;    /* #1F4FD8 */
+  --action-soft: 228 235 253;
+  --lamp:        176 118 0;    /* text-safe gold on light */
+  --lamp-soft:   253 243 214;
+  --good:        22 128 82;
+  --good-soft:   220 243 231;
+  --bad:         196 43 43;
+  --bad-soft:    252 230 230;
+  --shadow:      15 27 61;
+  color-scheme: light;
 }
 
-html {
-  scroll-behavior: smooth;
+.dark {
+  --owl:         1 33 105;
+  --paper:       8 14 32;      /* #080E20 — night navy, not grey */
+  --surface:     15 24 48;     /* #0F1830 */
+  --sunken:      22 33 62;
+  --line:        33 46 80;
+  --ink:         232 236 245;
+  --muted:       148 161 192;
+  --action:      120 154 255;  /* #789AFF */
+  --action-soft: 28 42 86;
+  --lamp:        244 178 39;   /* #F4B227 */
+  --lamp-soft:   58 46 18;
+  --good:        84 205 145;
+  --good-soft:   18 52 40;
+  --bad:         255 120 120;
+  --bad-soft:    66 24 30;
+  --shadow:      0 0 0;
+  color-scheme: dark;
 }
+
+/* ── Base ── */
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 
 body {
-  font-family: 'DM Sans', system-ui, sans-serif;
-  background-color: #F8F9FC;
-  color: #1B2A4A;
+  @apply bg-paper text-ink font-body antialiased;
 }
 
-.dark body {
-  background-color: #030712;
-  color: #F9FAFB;
+::selection { background: rgb(var(--action) / 0.22); }
+
+:focus-visible {
+  outline: 2px solid rgb(var(--action));
+  outline-offset: 2px;
 }
 
-/* ── Reusable utility classes ── */
-.btn-primary {
-  @apply bg-wsu-blue text-white font-semibold px-6 py-3 rounded-lg 
-         hover:bg-red-800 transition-all duration-200 shadow-md hover:shadow-lg;
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
-.btn-secondary {
-  @apply border-2 border-wsu-navy text-wsu-navy font-semibold px-6 py-3 
-         rounded-lg hover:bg-wsu-navy hover:text-white transition-all duration-200;
+/* ── Components ── */
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5
+           text-sm font-semibold transition-colors duration-150
+           disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap;
+  }
+  .btn-primary   { @apply btn bg-action text-white hover:bg-action/90; }
+  .btn-secondary { @apply btn bg-surface text-ink border border-line hover:bg-sunken; }
+  .btn-ghost     { @apply btn text-muted hover:text-ink hover:bg-sunken; }
+  .btn-danger    { @apply btn bg-bad-soft text-bad hover:bg-bad hover:text-white; }
+  .btn-sm        { @apply px-3 py-1.5 text-xs rounded-md; }
+  .btn-lg        { @apply px-6 py-3.5 text-base rounded-xl; }
+  .btn-gold      { @apply btn bg-lamp text-owl hover:brightness-105; }
+
+  .panel { @apply bg-surface border border-line rounded-card; }
+  .card  { @apply panel p-6; }
+
+  .form-input {
+    @apply w-full rounded-lg border border-line bg-surface px-3.5 py-2.5 text-sm text-ink
+           placeholder:text-muted/70 transition-colors
+           focus:outline-none focus:border-action focus:ring-4 focus:ring-action/15;
+  }
+  .form-label { @apply block text-sm font-semibold text-ink mb-1.5; }
+
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-2xs font-semibold;
+  }
+
+  .page-title {
+    @apply font-display text-2xl md:text-3xl font-semibold tracking-tight text-ink;
+  }
+  .section-title    { @apply font-display text-2xl md:text-3xl font-semibold text-ink mb-3; }
+  .section-subtitle { @apply text-muted text-base max-w-2xl; }
+
+  .seg     { @apply inline-flex rounded-lg bg-sunken p-1 gap-1; }
+  .seg-btn { @apply px-3 py-1.5 text-sm font-semibold rounded-md text-muted transition-colors hover:text-ink; }
+  .seg-on  { @apply bg-surface text-ink shadow-lift; }
 }
 
-.btn-gold {
-  @apply bg-wsu-gold text-wsu-navy font-semibold px-6 py-3 rounded-lg 
-         hover:brightness-95 transition-all duration-200 shadow-md hover:shadow-lg;
-}
-
-.card {
-  @apply bg-white dark:bg-gray-800 rounded-2xl shadow-md p-6 hover:shadow-xl
-         transition-shadow duration-300;
-}
-
-.section-title {
-  @apply font-display text-3xl md:text-4xl text-wsu-navy dark:text-white mb-4;
-}
-
-.section-subtitle {
-  @apply text-wsu-slate dark:text-gray-400 text-lg max-w-2xl mx-auto;
-}
-
-/* Badge shapes are rendered as inline SVG in BadgeIcon.jsx */
+/* Dark mode: white text on the light action blue is low-contrast, use owl. */
+.dark .btn-primary { color: rgb(var(--owl)); }
 
 /* Toast slide-in from right */
 @keyframes toast-slide-in {
@@ -64,27 +120,4 @@ body {
   animation: toast-slide-in 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-/* ── Form input styles ── */
-.form-input {
-  @apply w-full border border-gray-200 dark:border-gray-600 rounded-lg px-4 py-3
-         text-wsu-navy dark:text-white bg-white dark:bg-gray-700
-         focus:outline-none focus:ring-2 focus:ring-blue-700
-         focus:border-transparent transition-all duration-200
-         placeholder-gray-400 dark:placeholder-gray-500;
-}
-
-.form-label {
-  @apply block text-sm font-semibold text-wsu-navy dark:text-gray-200 mb-1;
-}
-
-/* ── Scroll animation helper ── */
-.reveal {
-  opacity: 0;
-  transform: translateY(24px);
-  transition: opacity 0.6s ease, transform 0.6s ease;
-}
-
-.reveal.visible {
-  opacity: 1;
-  transform: translateY(0);
-}
+.scroll-thin { scrollbar-width: thin; scrollbar-color: rgb(var(--line)) transparent; }

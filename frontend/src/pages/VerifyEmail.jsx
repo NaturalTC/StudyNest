@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import api from '../api/axios'
-import Header from '../components/Header'
-import Footer from '../components/Footer'
+import { XCircle } from 'lucide-react'
+import AuthLayout from '../components/AuthLayout'
+import { Spinner } from '../components/ui'
 
 function VerifyEmail() {
   const [searchParams] = useSearchParams()
@@ -33,45 +34,22 @@ function VerifyEmail() {
   }, [])
 
   return (
-    <div className="flex flex-col min-h-screen">
-      <Header />
-      <main className="flex-1 bg-wsu-chalk flex items-center justify-center px-6 pt-24 pb-12">
-        <div className="w-full max-w-md">
-          <div className="card animate-fade-up text-center">
-
-            {status === 'verifying' && (
-              <>
-                <div className="w-12 h-12 bg-blue-700 rounded-xl flex items-center justify-center mx-auto mb-4 shadow">
-                  <svg className="animate-spin w-6 h-6 text-white" fill="none" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
-                  </svg>
-                </div>
-                <h1 className="font-display text-2xl text-wsu-navy mb-2">Verifying your email...</h1>
-                <p className="text-wsu-slate text-sm">Just a moment.</p>
-              </>
-            )}
-
-            {status === 'error' && (
-              <>
-                <div className="w-12 h-12 bg-red-600 rounded-xl flex items-center justify-center mx-auto mb-4 shadow">
-                  <svg className="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                  </svg>
-                </div>
-                <h1 className="font-display text-2xl text-wsu-navy mb-2">Verification Failed</h1>
-                <p className="text-wsu-slate text-sm mb-6">{errorMsg}</p>
-                <a href="/verify-pending" className="inline-block bg-blue-700 hover:bg-blue-800 text-white font-semibold px-6 py-3 rounded-lg transition-all duration-200 shadow-md">
-                  Resend verification email
-                </a>
-              </>
-            )}
-
-          </div>
+    <AuthLayout>
+      {status === 'verifying' ? (
+        <div className="flex flex-col items-start" aria-live="polite">
+          <Spinner className="h-8 w-8" />
+          <h1 className="mt-6 font-display text-3xl font-semibold tracking-tight text-ink">Verifying your email</h1>
+          <p className="mt-2 text-muted">This only takes a second.</p>
         </div>
-      </main>
-      <Footer />
-    </div>
+      ) : (
+        <>
+          <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-bad-soft text-bad"><XCircle className="h-6 w-6" /></span>
+          <h1 className="mt-6 font-display text-3xl font-semibold tracking-tight text-ink">We couldn't verify that link</h1>
+          <p className="mt-2 text-muted">{errorMsg}</p>
+          <Link to="/verify-pending" className="btn-primary btn-lg mt-8 w-full">Send a new link</Link>
+        </>
+      )}
+    </AuthLayout>
   )
 }
 
