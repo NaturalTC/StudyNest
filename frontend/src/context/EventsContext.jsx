@@ -29,7 +29,8 @@ export function EventsProvider({ children }) {
     // Let a failed request reach the caller instead of pretending it saved
     await api.post('/meetings', {
       groupId,
-      scheduledAt: new Date(eventDate).toISOString().slice(0, 19),
+      // send the wall-clock time as typed; the backend stores meeting times without a zone
+      scheduledAt: eventDate.length === 16 ? `${eventDate}:00` : eventDate.slice(0, 19),
       location:    title,
       notes:       notes || null,
     })

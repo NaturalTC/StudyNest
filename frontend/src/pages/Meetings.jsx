@@ -1,8 +1,8 @@
 /**
  * /meetings page — shows the logged-in student's upcoming sessions across every group
  * they belong to, grouped into Today / Tomorrow / This Week / Later. The session creator
- * sees three actions per row: Edit details, Reschedule, and Cancel; everyone else only
- * sees the "Open chat" link. Schedule and edit flows both reuse MeetingScheduleModal —
+ * sees three actions per row: Edit details, Reschedule, and Cancel; everyone gets
+ * "Open chat" and "Add to calendar" (Google / Outlook / .ics). Schedule and edit flows both reuse MeetingScheduleModal —
  * the mode prop drives which fields are shown.
  */
 import { useEffect, useMemo, useState } from 'react'
@@ -11,6 +11,7 @@ import { CalendarPlus, CalendarDays, MapPin, Clock, MessagesSquare, Pencil, Cale
 import AppShell from '../components/AppShell'
 import { PageHeader, EmptyState, Spinner, Alert } from '../components/ui'
 import MeetingScheduleModal from '../components/MeetingScheduleModal'
+import AddToCalendar from '../components/AddToCalendar'
 import { useAuth } from '../context/AuthContext'
 import { useMeetings } from '../context/MeetingsContext'
 import api from '../api/axios'
@@ -181,6 +182,7 @@ function Meetings() {
                           {s.studyGroup?.id && (
                             <Link to={`/group-chat/${s.studyGroup.id}`} className="btn-secondary btn-sm"><MessagesSquare className="h-3.5 w-3.5" /> Open chat</Link>
                           )}
+                          <AddToCalendar session={s} />
                           {isOwner(s) && (
                             <>
                               <button onClick={() => setEditing({ session: s, mode: 'details' })} className="btn-ghost btn-sm"><Pencil className="h-3.5 w-3.5" /> Edit</button>
