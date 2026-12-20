@@ -9,12 +9,13 @@ import { useAuth } from '../context/AuthContext'
 import { useTheme } from '../context/ThemeContext'
 import { useEvents } from '../context/EventsContext'
 import { useNotifications } from '../context/NotificationContext'
+import { useUnread } from '../context/UnreadContext'
 import OwlLogo from './OwlLogo'
 import { Avatar } from './ui'
 
 const NAV = [
   { label: 'Study groups', to: '/study-groups', icon: Users },
-  { label: 'Chats',        to: '/group-chat',   icon: MessagesSquare, match: ['/group-chat', '/dm'] },
+  { label: 'Chats',        to: '/group-chat',   icon: MessagesSquare, match: ['/group-chat', '/dm'], badge: 'unread' },
   { label: 'Meetings',     to: '/meetings',     icon: CalendarDays },
   { label: 'Friends',      to: '/friends',      icon: UserRound },
   { label: 'Leaderboard',  to: '/leaderboard',  icon: Trophy },
@@ -265,6 +266,8 @@ function useIsActive() {
  */
 export default function AppShell({ children, bleed = false }) {
   const isActive = useIsActive()
+  const { total: unreadTotal } = useUnread()
+  const badgeFor = (item) => (item.badge === 'unread' && unreadTotal > 0 ? (unreadTotal > 99 ? '99+' : String(unreadTotal)) : null)
 
   return (
     <div className="min-h-screen bg-paper">
@@ -295,7 +298,11 @@ export default function AppShell({ children, bleed = false }) {
               >
                 {active && <span className="absolute -left-3 top-1.5 bottom-1.5 w-1 rounded-r bg-action" />}
                 <Icon className="h-[18px] w-[18px]" strokeWidth={active ? 2.25 : 2} />
-                {item.label}
+                <span className="flex-1">{item.label}</span>
+                {badgeFor(item) && (
+                  <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-action px-1.5 text-[11px] font-bold text-white dark:text-owl"
+                    aria-label={`${badgeFor(item)} unread messages`}>{badgeFor(item)}</span>
+                )}
               </NavLink>
             )
           })}
@@ -346,7 +353,13 @@ export default function AppShell({ children, bleed = false }) {
               className={`flex h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${active ? 'text-action' : 'text-muted'}`}
               aria-current={active ? 'page' : undefined}
             >
-              <Icon className="h-5 w-5" strokeWidth={active ? 2.25 : 2} />
+              <span className="relative">
+                <Icon className="h-5 w-5" strokeWidth={active ? 2.25 : 2} />
+                {badgeFor(item) && (
+                  <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-action px-1 text-[10px] font-bold leading-none text-white ring-2 ring-surface dark:text-owl"
+                    aria-label={`${badgeFor(item)} unread messages`}>{badgeFor(item)}</span>
+                )}
+              </span>
               {item.label === 'Study groups' ? 'Groups' : item.label}
             </NavLink>
           )

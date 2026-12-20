@@ -5,17 +5,20 @@ import AppShell from '../components/AppShell'
 import GroupThumb from '../components/GroupThumb'
 import { PageHeader, EmptyState, Spinner } from '../components/ui'
 import api from '../api/axios'
+import { useUnread } from '../context/UnreadContext'
 
 export default function GroupChatIndex() {
     const [groups, setGroups]   = useState([])
     const [loading, setLoading] = useState(true)
+    const { counts, refresh } = useUnread()
 
     useEffect(() => {
         api.get('/groups/my')
             .then(res => setGroups(res.data))
             .catch(() => {})
             .finally(() => setLoading(false))
-    }, [])
+        refresh()
+    }, [refresh])
 
     return (
         <AppShell>
@@ -38,6 +41,7 @@ export default function GroupChatIndex() {
                     <ul className="panel divide-y divide-line overflow-hidden">
                         {groups.map(group => {
                             const n = group.members?.length ?? 0
+                            const unread = counts[group.id] ?? 0
                             return (
                                 <li key={group.id}>
                                     <Link to={`/group-chat/${group.id}`} className="group flex items-center gap-4 px-5 py-4 transition-colors hover:bg-sunken/60">
@@ -46,6 +50,10 @@ export default function GroupChatIndex() {
                                             <p className="truncate text-sm font-bold text-ink">{group.name}</p>
                                             <p className="mt-0.5 truncate text-xs text-muted">{group.course?.courseCode}, {n} {n === 1 ? 'member' : 'members'}</p>
                                         </div>
+                                        {unread > 0 && (
+                                            <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-action px-2 text-2xs font-bold text-white dark:text-owl"
+                                                aria-label={`${unread} unread`}>{unread > 99 ? '99+' : unread}</span>
+                                        )}
                                         <ChevronRight className="h-4 w-4 flex-shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-ink" />
                                     </Link>
                                 </li>

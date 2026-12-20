@@ -11,6 +11,7 @@ import { Spinner } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
 import { useNotifications } from '../context/NotificationContext'
 import api from '../api/axios'
+import { useUnread } from '../context/UnreadContext'
 
 // "3:04 PM" today, "Yesterday, 3:04 PM", otherwise "Mar 4, 3:04 PM"
 function formatTime(isoStr) {
@@ -37,6 +38,7 @@ function GroupChat() {
   const [group, setGroup]         = useState(null)
   const [myGroups, setMyGroups]   = useState([])
   const [messages, setMessages]   = useState([])
+  const { markRead } = useUnread()
   const [input, setInput]         = useState('')
   const [loading, setLoading]     = useState(true)
   const [connected, setConnected] = useState(false)
@@ -55,6 +57,12 @@ function GroupChat() {
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages])
+
+  // Anything that shows up while this chat is open counts as read
+  useEffect(() => {
+    if (messages.length > 0) markRead(parsedGroupId)
+  }, [messages.length, parsedGroupId, markRead])
+  useEffect(() => () => markRead(parsedGroupId), [parsedGroupId, markRead])
 
   // Load group info, chat history, and the user's group list
   useEffect(() => {

@@ -2,8 +2,11 @@ package com.github.wsustudygroupapp.repository;
 
 import com.github.wsustudygroupapp.model.Message;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -21,4 +24,14 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
 
     /** Returns all DMs in a room sorted oldest to newest. Used to load DM history. */
     List<Message> findByDmRoomIdOrderBySentAtAsc(String dmRoomId);
+
+    /**
+     * Counts group messages sent after a moment, ignoring the reader's own messages.
+     * Messages with no sender (system / AI) still count.
+     */
+    @Query("SELECT COUNT(m) FROM Message m WHERE m.studyGroup.id = :groupId AND m.sentAt > :since " +
+           "AND (m.sender IS NULL OR m.sender.id <> :readerId)")
+    long countUnread(@Param("groupId") Long groupId,
+                     @Param("since") LocalDateTime since,
+                     @Param("readerId") Long readerId);
 }
