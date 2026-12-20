@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
-import { Users, MessageCircle, Plus, CalendarCheck, Flame, Trophy } from 'lucide-react'
+import { Users, MessageCircle, Plus, CalendarPlus, Award, Trophy } from 'lucide-react'
 import AppShell from '../components/AppShell'
-import { Avatar, PageHeader, EmptyState, Spinner } from '../components/ui'
+import { Avatar, PageHeader, EmptyState, Spinner, Alert } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
 import api from '../api/axios'
 
@@ -17,40 +17,29 @@ function getRankLabel(points) {
   return [...RANK_LABELS].reverse().find(r => points >= r.min) ?? RANK_LABELS[0]
 }
 
+// Mirrors the awardPoints() calls in the backend services.
 const HOW_TO_EARN = [
-  { icon: Users,         action: 'Join a study group',     pts: '+10' },
-  { icon: Plus,          action: 'Create a study group',   pts: '+15' },
-  { icon: CalendarCheck, action: 'Attend a study session', pts: '+25' },
-  { icon: MessageCircle, action: 'Send a chat message',    pts: '+1 each' },
-  { icon: Flame,         action: 'Log in each day',        pts: '+5 a day' },
+  { icon: Plus,          action: 'Create a study group',  pts: '+15' },
+  { icon: Users,         action: 'Join a study group',    pts: '+10' },
+  { icon: CalendarPlus,  action: 'Schedule a meeting',    pts: '+25' },
+  { icon: MessageCircle, action: 'Send a chat message',   pts: '+1 each' },
+  { icon: Award,         action: 'Earn a badge',          pts: 'Bonus' },
 ]
 
 function Leaderboard() {
   const { profile } = useAuth()
   const [leaders, setLeaders]   = useState([])
   const [loading, setLoading]   = useState(true)
-
-  const MOCK_LEADERS = [
-    { id: 'u1', name: 'Sarah K.',     major: 'Computer Science', points: 1520 },
-    { id: 'u2', name: 'Marcus T.',    major: 'Biology',          points: 1210 },
-    { id: 'u3', name: 'Priya M.',     major: 'Psychology',       points: 980  },
-    { id: 'u4', name: 'Jordan L.',    major: 'Business',         points: 740  },
-    { id: 'u5', name: 'Alex R.',      major: 'Criminal Justice', points: 610  },
-    { id: 'u6', name: 'Taylor W.',    major: 'Education',        points: 430  },
-    { id: 'u7', name: 'Casey B.',     major: 'Nursing',          points: 295  },
-    { id: 'u8', name: 'Morgan D.',    major: 'History',          points: 180  },
-    { id: 'u9', name: 'Riley S.',     major: 'Communication',    points: 90   },
-  ]
+  const [error, setError]       = useState(null)
 
   useEffect(() => {
-    setLoading(true)
     api.get('/leaderboard')
-      .then(res => setLeaders(Array.isArray(res.data) ? res.data : res.data?.leaderboard ?? []))
-      .catch(() => setLeaders(MOCK_LEADERS))
+      .then(res => setLeaders(Array.isArray(res.data) ? res.data : []))
+      .catch(() => setError("Couldn't load the leaderboard. Refresh the page to try again."))
       .finally(() => setLoading(false))
   }, [])
 
-  const myRank = leaders.findIndex(u => u.id === profile?.id || u.name === profile?.name) + 1
+  const myRank = leaders.findIndex(u => u.id === profile?.id) + 1
   const myPoints = profile?.points ?? 0
 
   const topThree = leaders.slice(0, 3)
@@ -58,7 +47,7 @@ function Leaderboard() {
   const current = getRankLabel(myPoints)
   const next    = RANK_LABELS[RANK_LABELS.findIndex(r => r.label === current.label) + 1]
   const pct     = next ? Math.min(100, Math.round(((myPoints - current.min) / (next.min - current.min)) * 100)) : 100
-  const isMeFn  = (u) => u.id === profile?.id || u.name === profile?.name
+  const isMeFn  = (u) => u.id === profile?.id
 
   return (
     <AppShell>
@@ -68,6 +57,8 @@ function Leaderboard() {
         <div>
           {loading ? (
             <div className="flex justify-center py-20"><Spinner className="h-8 w-8" /></div>
+          ) : error ? (
+            <Alert>{error}</Alert>
           ) : leaders.length === 0 ? (
             <div className="panel"><EmptyState icon={Trophy} title="No rankings yet" body="Join a group or send a message to get on the board." /></div>
           ) : (
