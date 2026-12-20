@@ -26,21 +26,19 @@ export function EventsProvider({ children }) {
       groupId,
       groupName,
     }
-    try {
-      await api.post('/meetings', {
-        groupId,
-        scheduledAt: new Date(eventDate).toISOString().slice(0, 19),
-        location:    title,
-        notes:       notes || null,
-      })
-    } catch {}
+    // Let a failed request reach the caller instead of pretending it saved
+    await api.post('/meetings', {
+      groupId,
+      scheduledAt: new Date(eventDate).toISOString().slice(0, 19),
+      location:    title,
+      notes:       notes || null,
+    })
     persist({ ...byGroup, [groupId]: [...(byGroup[groupId] ?? []), ev] })
     return ev
   }
 
   const removeEvent = (groupId, eventId) => {
     persist({ ...byGroup, [groupId]: (byGroup[groupId] ?? []).filter(e => e.id !== eventId) })
-    api.delete(`/groups/${groupId}/events/${eventId}`).catch(() => {})
   }
 
   const getGroupEvents = (groupId) => {

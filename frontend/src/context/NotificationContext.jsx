@@ -2,11 +2,13 @@ import { createContext, useContext, useState, useEffect, useCallback, useRef } f
 import { Client } from '@stomp/stompjs'
 import api from '../api/axios'
 import { useAuth } from './AuthContext'
+import { useToast } from './ToastContext'
 
 const NotificationContext = createContext(null)
 
 export function NotificationProvider({ children }) {
   const { profile } = useAuth()
+  const { addToast } = useToast()
   const [notifications, setNotifications] = useState([])
   const [unreadCount, setUnreadCount] = useState(0)
   const stompClientRef = useRef(null)
@@ -20,7 +22,10 @@ export function NotificationProvider({ children }) {
       const data = res.data
       setNotifications(data)
       setUnreadCount(data.filter(n => !n.read).length)
-    } catch {}
+    } catch (err) {
+      // Background poll: log it, but don't toast every 30 seconds
+      console.warn('Could not load notifications', err)
+    }
   }, [isLoggedIn])
 
   useEffect(() => {
@@ -57,12 +62,16 @@ export function NotificationProvider({ children }) {
     }
   }, [isLoggedIn, profile?.id])
 
+  const failed = (title) => addToast({ title, description: 'Check your connection and try again.', type: 'error' })
+
   const markAsRead = async (id) => {
     try {
       await api.patch(`/notifications/${id}/read`)
       setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: true } : n))
       setUnreadCount(prev => Math.max(0, prev - 1))
-    } catch {}
+    } catch {
+      failed("Couldn't mark that notification as read.")
+    }
   }
 
   const markAllAsRead = async () => {
@@ -71,7 +80,9 @@ export function NotificationProvider({ children }) {
       await api.patch('/notifications/read-all')
       setNotifications(prev => prev.map(n => ({ ...n, read: true })))
       setUnreadCount(0)
-    } catch {}
+    } catch {
+      failed("Couldn't mark notifications as read.")
+    }
   }
 
   const clearAll = async () => {
@@ -79,7 +90,9 @@ export function NotificationProvider({ children }) {
       await api.delete('/notifications')
       setNotifications([])
       setUnreadCount(0)
-    } catch {}
+    } catch {
+      failed("Couldn't clear notifications.")
+    }
   }
 
   return (

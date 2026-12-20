@@ -7,9 +7,12 @@ import { subjectTone, deptOf } from '../lib/subjects'
 import api from '../api/axios'
 import { useNotifications } from '../context/NotificationContext'
 import { useAuth } from '../context/AuthContext'
+import { useToast } from '../context/ToastContext'
 
 function StudyGroups() {
   const { refresh: refreshNotifications } = useNotifications()
+  const { addToast } = useToast()
+  const showError = (title, err) => addToast({ title, description: err.response?.data?.message || 'Check your connection and try again.', type: 'error' })
   const { profile, refreshProfile } = useAuth()
   const [groups, setGroups]               = useState([])
   const [courses, setCourses]             = useState([])
@@ -84,7 +87,7 @@ function StudyGroups() {
         setGroupPassword('')
         setPasswordError('')
       } else {
-        alert(err.response?.data?.message || 'Failed to join group.')
+        showError("Couldn't join the group", err)
       }
     } finally {
       setJoinLoading(null)
@@ -124,7 +127,7 @@ function StudyGroups() {
       await api.delete(`/groups/${group.id}/leave`)
       setJoinedGroupIds(prev => { const next = new Set(prev); next.delete(group.id); return next })
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to leave group.')
+      showError("Couldn't leave the group", err)
     } finally {
       setJoinLoading(null)
     }
@@ -137,7 +140,7 @@ function StudyGroups() {
       setGroups(prev => prev.filter(g => g.id !== group.id))
       setJoinedGroupIds(prev => { const next = new Set(prev); next.delete(group.id); return next })
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to delete group.')
+      showError("Couldn't delete the group", err)
     }
   }
 
