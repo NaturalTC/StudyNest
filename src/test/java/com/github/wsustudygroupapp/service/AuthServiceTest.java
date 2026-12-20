@@ -3,6 +3,7 @@ package com.github.wsustudygroupapp.service;
 import com.github.wsustudygroupapp.dto.AuthResponse;
 import com.github.wsustudygroupapp.dto.ForgotPasswordRequest;
 import com.github.wsustudygroupapp.dto.LoginRequest;
+import com.github.wsustudygroupapp.dto.RegisterRequest;
 import com.github.wsustudygroupapp.model.User;
 import com.github.wsustudygroupapp.repository.ProfileRepository;
 import com.github.wsustudygroupapp.repository.UserRepository;
@@ -41,6 +42,7 @@ class AuthServiceTest {
 
     private MutableClock clock;
     private LoginAttemptService loginAttemptService;
+    private EmailRateLimiter emailRateLimiter;
     private AuthService authService;
 
     private static final String EMAIL = "test@westfield.ma.edu";
@@ -59,8 +61,9 @@ class AuthServiceTest {
         lenient().when(passwordEncoder.matches(anyString(), eq(DUMMY_HASH))).thenReturn(false);
         clock = new MutableClock(Instant.parse("2026-01-01T12:00:00Z"));
         loginAttemptService = new LoginAttemptService(clock);
+        emailRateLimiter = new EmailRateLimiter(clock, false);
         authService = new AuthService(userRepository, profileRepository, passwordEncoder,
-                mailSender, jwtUtil, loginAttemptService);
+                mailSender, jwtUtil, loginAttemptService, emailRateLimiter);
         ReflectionTestUtils.setField(authService, "frontendUrl", "http://localhost:5173");
         ReflectionTestUtils.setField(authService, "mailFrom", "noreply@test");
 
@@ -295,5 +298,120 @@ class AuthServiceTest {
         assertNotNull(user.getVerificationToken());
         verify(userRepository).save(user);
         verify(mailSender).send(any(SimpleMailMessage.class));
+    }
+
+    // ── email rate limiting ───────────────────────────────────────────────────
+
+    private ForgotPasswordRequest forgot(String email) {
+        ForgotPasswordRequest req = new ForgotPasswordRequest();
+        req.setEmail(email);
+        return req;
+    }
+
+    private RegisterRequest register(String email) {
+        RegisterRequest req = new RegisterRequest();
+        req.setEmail(email);
+        req.setPassword("password123");
+        req.setName("Test");
+        return req;
+    }
+
+    @Test
+    void forgotPassword_overLimit_returnsNormallyButSendsNothing() {
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        for (int i = 0; i < 3; i++) {
+            authService.forgotPassword(forgot(EMAIL));
+            clock.advance(Duration.ofMinutes(2));
+        }
+        verify(mailSender, times(3)).send(any(SimpleMailMessage.class));
+        String tokenBefore = user.getResetToken();
+
+        // 4th within the hour: same (void, no exception) result, no email, earlier link stays valid
+        assertDoesNotThrow(() -> authService.forgotPassword(forgot(EMAIL)));
+        verify(mailSender, times(3)).send(any(SimpleMailMessage.class));
+        verify(userRepository, times(3)).save(user);
+        assertEquals(tokenBefore, user.getResetToken());
+    }
+
+    @Test
+    void forgotPassword_withinCooldown_secondRequestSendsNothing() {
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        authService.forgotPassword(forgot(EMAIL));
+        clock.advance(Duration.ofSeconds(30));
+        assertDoesNotThrow(() -> authService.forgotPassword(forgot(EMAIL)));
+        verify(mailSender, times(1)).send(any(SimpleMailMessage.class));
+
+        clock.advance(Duration.ofSeconds(31));
+        authService.forgotPassword(forgot(EMAIL));
+        verify(mailSender, times(2)).send(any(SimpleMailMessage.class));
+    }
+
+    @Test
+    void forgotPassword_limitKeyIgnoresCaseAndWhitespace() {
+        when(userRepository.findByEmail(anyString())).thenReturn(Optional.of(user));
+        authService.forgotPassword(forgot(EMAIL));
+        clock.advance(Duration.ofSeconds(10));
+        authService.forgotPassword(forgot("  Test@Westfield.MA.edu "));
+        verify(mailSender, times(1)).send(any(SimpleMailMessage.class));
+    }
+
+    @Test
+    void resendVerification_overLimit_returnsNormallyButSendsNothing() {
+        user.setVerified(false);
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        for (int i = 0; i < 3; i++) {
+            authService.resendVerification(EMAIL);
+            clock.advance(Duration.ofMinutes(2));
+        }
+        String tokenBefore = user.getVerificationToken();
+        assertDoesNotThrow(() -> authService.resendVerification(EMAIL));
+        verify(mailSender, times(3)).send(any(SimpleMailMessage.class));
+        assertEquals(tokenBefore, user.getVerificationToken());
+    }
+
+    @Test
+    void resetAndVerificationLimitsAreSeparate() {
+        user.setVerified(false);
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        authService.resendVerification(EMAIL);
+        // different kind — not blocked by the verification email's cooldown
+        authService.forgotPassword(forgot(EMAIL));
+        verify(mailSender, times(2)).send(any(SimpleMailMessage.class));
+    }
+
+    @Test
+    void register_sendsVerificationThroughSameLimit() {
+        ReflectionTestUtils.setField(authService, "schoolEmailDomain", "@westfield.ma.edu");
+        when(userRepository.existsByEmail(EMAIL)).thenReturn(false);
+        authService.register(register(EMAIL));
+        verify(mailSender, times(1)).send(any(SimpleMailMessage.class));
+
+        // a resend right after register is inside the 60s cooldown → nothing sent
+        user.setVerified(false);
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        authService.resendVerification(EMAIL);
+        verify(mailSender, times(1)).send(any(SimpleMailMessage.class));
+    }
+
+    @Test
+    void register_limited_stillCreatesAccountWithoutEmail() {
+        ReflectionTestUtils.setField(authService, "schoolEmailDomain", "@westfield.ma.edu");
+        for (int i = 0; i < 3; i++) {
+            emailRateLimiter.tryAcquireEmail(EmailRateLimiter.Kind.VERIFICATION, EMAIL);
+            clock.advance(Duration.ofMinutes(2));
+        }
+        when(userRepository.existsByEmail(EMAIL)).thenReturn(false);
+        assertDoesNotThrow(() -> authService.register(register(EMAIL)));
+        verify(mailSender, never()).send(any(SimpleMailMessage.class));
+        verify(userRepository).save(argThat(u -> EMAIL.equals(u.getEmail()) && u.getVerificationToken() != null));
+    }
+
+    @Test
+    void register_existingAccount_rejectedWithoutSendingEmail() {
+        ReflectionTestUtils.setField(authService, "schoolEmailDomain", "@westfield.ma.edu");
+        when(userRepository.existsByEmail(EMAIL)).thenReturn(true);
+        assertThrows(RuntimeException.class, () -> authService.register(register(EMAIL)));
+        verify(mailSender, never()).send(any(SimpleMailMessage.class));
+        verify(userRepository, never()).save(any());
     }
 }
