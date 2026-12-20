@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useEffect, useRef } from 'react'
 import { useToast } from './ToastContext'
 import api from '../api/axios'
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const BADGE_DEFINITIONS = [
   // ── Groups ──────────────────────────────────────────────────────────────────
   { id: 'group_1',       category: 'groups',   tier: 1, name: 'Team Player',    description: 'Joined your first study group',      threshold: 1,   icon: '👥' },
@@ -25,6 +26,7 @@ export function BadgesProvider({ children }) {
     try { return new Set(JSON.parse(localStorage.getItem('wsu-seen-badges') ?? '[]')) }
     catch { return new Set() }
   })
+  const [sevenDaysAgo]        = useState(() => new Date(Date.now() - 7 * 24 * 60 * 60 * 1000))
 
   useEffect(() => {
     api.get('/profiles/badges')
@@ -73,9 +75,9 @@ export function BadgesProvider({ children }) {
 
     // Mark all as seen so toasts don't re-fire on next load
     const next = new Set([...seenIds, ...fresh.map(b => b.id)])
-    setSeenIds(next)
     localStorage.setItem('wsu-seen-badges', JSON.stringify([...next]))
-  }, [raw])
+    setTimeout(() => setSeenIds(next), 0)
+  }, [raw, addToast, seenIds])
 
   const earned = raw
     .map(e => {
@@ -84,7 +86,6 @@ export function BadgesProvider({ children }) {
     })
     .filter(Boolean)
 
-  const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
   const newBadges = earned.filter(b => new Date(b.earnedAt) > sevenDaysAgo && !seenIds.has(b.id))
 
   const markAllSeen = () => {
@@ -100,4 +101,5 @@ export function BadgesProvider({ children }) {
   )
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useBadges = () => useContext(BadgesContext)

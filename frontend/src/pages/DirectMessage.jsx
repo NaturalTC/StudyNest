@@ -114,11 +114,11 @@ function DirectMessage() {
           destination: `/app/dm/leave/${dmRoomId}`,
           body: JSON.stringify({}),
         })
-      } catch (_) { /* client may have already disconnected */ }
+      } catch { /* client may have already disconnected */ }
       client.deactivate()
       setConnected(false)
     }
-  }, [dmRoomId])
+  }, [dmRoomId, myId])
 
   const sendMessage = (content) => {
     if (!content.trim() || !connected || !dmRoomId) return
