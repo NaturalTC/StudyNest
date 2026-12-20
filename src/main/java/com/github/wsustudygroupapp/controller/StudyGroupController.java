@@ -8,6 +8,8 @@ import com.github.wsustudygroupapp.service.ChatService;
 import com.github.wsustudygroupapp.service.ChatAccessService;
 import com.github.wsustudygroupapp.service.ReadStateService;
 import com.github.wsustudygroupapp.service.ChatImageService;
+import com.github.wsustudygroupapp.service.ChatFileService;
+import com.github.wsustudygroupapp.dto.GroupFileDTO;
 import com.github.wsustudygroupapp.dto.MessageDTO;
 import com.github.wsustudygroupapp.service.StudyGroupService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -34,10 +36,12 @@ public class StudyGroupController {
     private final ChatAccessService chatAccessService;
     private final ReadStateService readStateService;
     private final ChatImageService chatImageService;
+    private final ChatFileService chatFileService;
 
     public StudyGroupController(StudyGroupService studyGroupService, ChatService chatService,
                                 ChatAccessService chatAccessService, ReadStateService readStateService,
-                                ChatImageService chatImageService) {
+                                ChatImageService chatImageService, ChatFileService chatFileService) {
+        this.chatFileService = chatFileService;
         this.chatAccessService = chatAccessService;
         this.readStateService = readStateService;
         this.chatImageService = chatImageService;
@@ -152,5 +156,23 @@ public class StudyGroupController {
                                                 @RequestParam(value = "caption", required = false) String caption,
                                                 @AuthenticationPrincipal UserDetails userDetails) throws IOException {
         return ResponseEntity.ok(chatImageService.sendImage(groupId, userDetails.getUsername(), file, caption));
+    }
+
+    // share a document in the group chat (members only, PDF/Office/CSV/text/zip up to 10 MB, optional caption)
+    @Operation(summary = "Send a file to a group chat")
+    @PostMapping("/{groupId}/messages/file")
+    public ResponseEntity<MessageDTO> sendFile(@PathVariable Long groupId,
+                                               @RequestParam("file") MultipartFile file,
+                                               @RequestParam(value = "caption", required = false) String caption,
+                                               @AuthenticationPrincipal UserDetails userDetails) throws IOException {
+        return ResponseEntity.ok(chatFileService.sendFile(groupId, userDetails.getUsername(), file, caption));
+    }
+
+    // every photo and file shared in the group, newest first (members only)
+    @Operation(summary = "List the photos and files shared in a group chat")
+    @GetMapping("/{groupId}/files")
+    public ResponseEntity<List<GroupFileDTO>> getFiles(@PathVariable Long groupId,
+                                                       @AuthenticationPrincipal UserDetails userDetails) {
+        return ResponseEntity.ok(chatFileService.listFiles(groupId, userDetails.getUsername()));
     }
 }
