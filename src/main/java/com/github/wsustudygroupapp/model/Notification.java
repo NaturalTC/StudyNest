@@ -29,7 +29,9 @@ public class Notification {
         SESSION_CANCELLED,
         BADGE_EARNED,
         MEMBER_JOINED,
-        DIRECT_MESSAGE
+        DIRECT_MESSAGE,
+        /** A session the student's group scheduled starts within the hour. */
+        SESSION_REMINDER
     }
 
     /** Auto-generated primary key. */

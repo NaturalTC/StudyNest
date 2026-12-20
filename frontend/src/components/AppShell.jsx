@@ -3,7 +3,7 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
   Users, MessagesSquare, CalendarDays, UserRound, Trophy, Bell, Moon, Sun,
   LogOut, KeyRound, CalendarClock, Award, UserPlus, MessageCircle, CalendarX, X,
-  GraduationCap, LayoutDashboard, Globe, ExternalLink,
+  GraduationCap, LayoutDashboard, Globe, ExternalLink, AlarmClock,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useTheme } from '../context/ThemeContext'
@@ -47,6 +47,7 @@ const NOTIF_ICON = {
   BADGE_EARNED:        Award,
   MEMBER_JOINED:       UserPlus,
   DIRECT_MESSAGE:      MessageCircle,
+  SESSION_REMINDER:    AlarmClock,
 }
 
 function formatEventDate(isoStr) {
