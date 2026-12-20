@@ -3,6 +3,8 @@ package com.github.wsustudygroupapp.exception;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 
@@ -54,5 +56,13 @@ class GlobalExceptionHandlerTest {
     void springClientErrorsKeepTheirStatus() {
         var r = handler.handleOther(new HttpRequestMethodNotSupportedException(HttpMethod.GET.name()));
         assertEquals(405, r.getStatusCode().value());
+    }
+
+    @Test
+    void tooManyRequests_keeps429AndMessage() {
+        var r = handler.handleResponseStatus(
+                new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Too many attempts. Try again in a few minutes."));
+        assertEquals(429, r.getStatusCode().value());
+        assertEquals("Too many attempts. Try again in a few minutes.", message(r));
     }
 }
