@@ -12,6 +12,7 @@ import com.github.wsustudygroupapp.model.User;
 import com.github.wsustudygroupapp.repository.NotificationRepository;
 import com.github.wsustudygroupapp.repository.ProfileRepository;
 import com.github.wsustudygroupapp.repository.UserRepository;
+import com.github.wsustudygroupapp.util.MentionParser;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -19,7 +20,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Creates and delivers in-app notifications to students.
@@ -138,6 +141,24 @@ public class NotificationService {
                 sender.getName() + " sent you a message",
                 NotificationType.DIRECT_MESSAGE,
                 sender.getId());
+    }
+
+    /**
+     * Notifies each group member mentioned in a chat message ("@Jamie Chen" or "@everyone").
+     * The sender is never notified, and each recipient gets at most one notification per message.
+     * relatedEntityId is the group, so clicking it opens that group's chat.
+     */
+    public void notifyMentions(StudyGroup group, Profile sender, String content) {
+        if (group == null || sender == null) return;
+        Map<Long, Profile> recipients = new LinkedHashMap<>();
+        MentionParser.findMentioned(content, group.getMembers()).stream()
+                .filter(member -> member.getId() != null && !member.getId().equals(sender.getId()))
+                .forEach(member -> recipients.putIfAbsent(member.getId(), member));
+        if (recipients.isEmpty()) return;
+
+        String message = sender.getName() + " mentioned you in " + group.getName();
+        recipients.values().forEach(member ->
+                saveNotification(member, message, NotificationType.MENTION, group.getId()));
     }
 
     /** Notifies all group members (except the scheduler) that a new session was scheduled. */

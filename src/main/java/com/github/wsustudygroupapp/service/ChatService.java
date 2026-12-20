@@ -113,6 +113,7 @@ public class ChatService {
             saved.setStudyGroup(studyGroupRepository.getReferenceById(dto.getStudyGroupId()));
         }
         messageRepository.save(saved);
+        if (dto.getDmRoomId() == null) notifyMentions(dto.getStudyGroupId(), sender, dto.getContent());
 
         try {
             gamificationService.awardPoints(sender.getId(), 1);
@@ -125,6 +126,17 @@ public class ChatService {
     public List<Message> getDmHistory(String dmRoomId) {
         log.info("getDmHistory called for dmRoomId={}", dmRoomId);
         return messageRepository.findByDmRoomIdOrderBySentAtAsc(dmRoomId);
+    }
+
+    // Notifies members @mentioned in a group message; never blocks the message itself
+    private void notifyMentions(Long groupId, Profile sender, String content) {
+        if (groupId == null || content == null || content.indexOf('@') < 0) return;
+        try {
+            studyGroupRepository.findById(groupId)
+                    .ifPresent(group -> notificationService.notifyMentions(group, sender, content));
+        } catch (Exception e) {
+            log.error("Failed to send mention notifications for group {}: {}", groupId, e.getMessage());
+        }
     }
 
     // Parses the two profile IDs from "dm-{id1}-{id2}" and notifies whichever isn't the sender.
