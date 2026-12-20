@@ -134,7 +134,7 @@ public class AuthService {
      */
     public void verify(String token)
     {
-        log.info("verify called for token={}", token);
+        log.info("verify called");
 
         // Look up the user by their verification token — throw if the token doesn't exist
         User user = userRepository.findByVerificationToken(token)
