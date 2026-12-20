@@ -196,7 +196,12 @@ function MeetingScheduleModal({ groups, defaultGroupId, editingSession, mode = '
                   </select>
                 )}
               </Field>
-              <Field label="Where (optional)">
+              <Field label="Where (optional)" hint={
+                <>Meeting at Ely Library?{' '}
+                  <a href="https://libcal.westfield.ma.edu/reserve/spaces/studyroom" target="_blank" rel="noopener noreferrer"
+                    className="font-semibold text-action hover:underline">Book a study room<span className="sr-only"> (opens in a new tab)</span></a>
+                </>
+              }>
                 {(id) => <input id={id} type="text" placeholder="Ely Library room 204, or a Zoom link" className="form-input" value={location} onChange={e => setLocation(e.target.value)} />}
               </Field>
               <Field label="Notes (optional)">
