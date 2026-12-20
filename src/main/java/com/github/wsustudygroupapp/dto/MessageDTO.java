@@ -28,4 +28,7 @@ public class MessageDTO {
 
     @Schema(description = "DM room ID (e.g. 'dm-1-5'). Null for group messages.", example = "dm-1-5")
     private String dmRoomId;
+
+    /** S3 URL of an attached photo, if any. */
+    private String imageUrl;
 }

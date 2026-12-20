@@ -29,10 +29,11 @@ export function NotificationProvider({ children }) {
   }, [isLoggedIn])
 
   useEffect(() => {
-    fetchNotifications()
+    // kick off the first fetch from a callback so setState never runs synchronously in the effect
     if (!isLoggedIn) return
+    const initial = setTimeout(fetchNotifications, 0)
     const interval = setInterval(fetchNotifications, 30000)
-    return () => clearInterval(interval)
+    return () => { clearTimeout(initial); clearInterval(interval) }
   }, [fetchNotifications, isLoggedIn])
 
   useEffect(() => {
@@ -102,4 +103,5 @@ export function NotificationProvider({ children }) {
   )
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useNotifications = () => useContext(NotificationContext)

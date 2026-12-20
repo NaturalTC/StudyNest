@@ -51,6 +51,7 @@ public class ChatController {
         dto.setStudyGroupId(groupId);
         dto.setDmRoomId(null);
         dto.setSentAt(LocalDateTime.now());
+        dto.setImageUrl(null); // photos only come through the upload endpoint
         chatService.saveMessageFrom(principal.getName(), dto);
         return dto;
     }
@@ -62,6 +63,7 @@ public class ChatController {
         dto.setDmRoomId(dmRoomId);
         dto.setStudyGroupId(null);
         dto.setSentAt(LocalDateTime.now());
+        dto.setImageUrl(null); // photos only come through the upload endpoint
         chatService.saveMessageFrom(principal.getName(), dto);
         return dto;
     }

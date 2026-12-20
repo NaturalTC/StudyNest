@@ -8,8 +8,9 @@ import { Spinner } from '../components/ui'
 function VerifyEmail() {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
-  const [status, setStatus] = useState('verifying') // 'verifying' | 'error'
-  const [errorMsg, setErrorMsg] = useState('')
+  const token = searchParams.get('token')
+  const [status, setStatus] = useState(token ? 'verifying' : 'error') // 'verifying' | 'error'
+  const [errorMsg, setErrorMsg] = useState(token ? '' : 'Verification link is missing a token.')
   const called = useRef(false)
 
   useEffect(() => {
@@ -17,12 +18,7 @@ function VerifyEmail() {
     if (called.current) return
     called.current = true
 
-    const token = searchParams.get('token')
-    if (!token) {
-      setErrorMsg('Verification link is missing a token.')
-      setStatus('error')
-      return
-    }
+    if (!token) return
 
     api.post(`/auth/verify?token=${token}`)
       .then(() => navigate('/verify-success', { replace: true }))
@@ -31,7 +27,7 @@ function VerifyEmail() {
         setErrorMsg(typeof msg === 'string' ? msg : 'Verification failed.')
         setStatus('error')
       })
-  }, [])
+  }, [token, navigate])
 
   return (
     <AuthLayout>

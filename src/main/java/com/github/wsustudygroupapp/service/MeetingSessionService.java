@@ -143,6 +143,7 @@ public class MeetingSessionService {
                 throw new IllegalArgumentException("New scheduled time must be in the future");
             }
             session.setScheduledAt(request.getScheduledAt());
+            session.setReminderSent(false); // new time, so remind again
         }
         if (request.getLocation()        != null) session.setLocation(request.getLocation());
         if (request.getNotes()           != null) session.setNotes(request.getNotes());

@@ -54,6 +54,11 @@ function relativeBucket(isoStr) {
   return 'Later'
 }
 
+// Fallback error reference when the server didn't send one (kept out of the component body)
+function localErrorRef() {
+  return `LOCAL-${Date.now().toString(36).toUpperCase()}`
+}
+
 function Meetings() {
   const { profile } = useAuth()
   const { upcoming, loadingUpcoming, fetchUpcoming, cancelSession } = useMeetings()
@@ -70,7 +75,7 @@ function Meetings() {
   }, [fetchUpcoming])
 
   useEffect(() => {
-    setGroupsLoading(true)
+    // groupsLoading already starts as true and this only runs on mount
     api.get('/groups/my')
       .then(res => setGroups(Array.isArray(res.data) ? res.data : []))
       .catch(() => setGroups([]))
@@ -94,7 +99,7 @@ function Meetings() {
       const data = err?.response?.data ?? {}
       const status = err?.response?.status
       const isNetwork = !err?.response
-      const ref = `LOCAL-${Date.now().toString(36).toUpperCase()}`
+      const ref = localErrorRef()
       console.error(`[${data.reference ?? ref}]`, err)
       setCancelError({
         message:   data.message ?? (isNetwork ? 'Network error — check your connection and try again.' : 'Failed to cancel meeting.'),

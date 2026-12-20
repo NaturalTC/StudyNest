@@ -6,6 +6,9 @@ import com.github.wsustudygroupapp.model.Message;
 import com.github.wsustudygroupapp.model.StudyGroup;
 import com.github.wsustudygroupapp.service.ChatService;
 import com.github.wsustudygroupapp.service.ChatAccessService;
+import com.github.wsustudygroupapp.service.ReadStateService;
+import com.github.wsustudygroupapp.service.ChatImageService;
+import com.github.wsustudygroupapp.dto.MessageDTO;
 import com.github.wsustudygroupapp.service.StudyGroupService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -19,6 +22,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 
 @Tag(name = "Study Groups", description = "Create, join, leave, and manage study groups")
 @RestController
@@ -28,10 +32,15 @@ public class StudyGroupController {
     private final StudyGroupService studyGroupService;
     private final ChatService chatService;
     private final ChatAccessService chatAccessService;
+    private final ReadStateService readStateService;
+    private final ChatImageService chatImageService;
 
     public StudyGroupController(StudyGroupService studyGroupService, ChatService chatService,
-                                ChatAccessService chatAccessService) {
+                                ChatAccessService chatAccessService, ReadStateService readStateService,
+                                ChatImageService chatImageService) {
         this.chatAccessService = chatAccessService;
+        this.readStateService = readStateService;
+        this.chatImageService = chatImageService;
         this.studyGroupService = studyGroupService;
         this.chatService = chatService;
     }
@@ -117,5 +126,31 @@ public class StudyGroupController {
     @GetMapping("/my")
     public ResponseEntity<List<StudyGroup>> getMyGroups(@AuthenticationPrincipal UserDetails userDetails) {
         return ResponseEntity.ok(studyGroupService.getMyGroups(userDetails.getUsername()));
+    }
+
+    // unread message counts for every group the student is in, e.g. {"4": 3, "7": 0}
+    @Operation(summary = "Get unread message counts for the logged-in student's groups")
+    @GetMapping("/unread")
+    public ResponseEntity<Map<Long, Long>> getUnreadCounts(@AuthenticationPrincipal UserDetails userDetails) {
+        return ResponseEntity.ok(readStateService.getUnreadCounts(userDetails.getUsername()));
+    }
+
+    // called when the student opens a group chat (and while it stays open)
+    @Operation(summary = "Mark all messages in a group as read for the logged-in student")
+    @PostMapping("/{groupId}/read")
+    public ResponseEntity<Void> markRead(@PathVariable Long groupId,
+                                         @AuthenticationPrincipal UserDetails userDetails) {
+        readStateService.markRead(groupId, userDetails.getUsername());
+        return ResponseEntity.noContent().build();
+    }
+
+    // share a photo in the group chat (members only, image up to 5 MB, optional caption)
+    @Operation(summary = "Send a photo to a group chat")
+    @PostMapping("/{groupId}/messages/image")
+    public ResponseEntity<MessageDTO> sendImage(@PathVariable Long groupId,
+                                                @RequestParam("file") MultipartFile file,
+                                                @RequestParam(value = "caption", required = false) String caption,
+                                                @AuthenticationPrincipal UserDetails userDetails) throws IOException {
+        return ResponseEntity.ok(chatImageService.sendImage(groupId, userDetails.getUsername(), file, caption));
     }
 }

@@ -56,6 +56,10 @@ public class MeetingSession {
     @Column(nullable = false)
     private LocalDateTime createdAt;
 
+    /** True once the one-hour-before reminder has gone out. Reset when the meeting is moved. Null on older rows = not sent. */
+    @Column
+    private Boolean reminderSent;
+
     @PrePersist
     protected void onCreate() {
         createdAt = LocalDateTime.now();

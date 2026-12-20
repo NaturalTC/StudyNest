@@ -1,0 +1,15 @@
+{
+  "name": "StudyNest",
+  "short_name": "StudyNest",
+  "description": "Find study groups for your Westfield State courses.",
+  "start_url": "/study-groups",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F4F6FA",
+  "theme_color": "#012169",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

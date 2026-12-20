@@ -8,6 +8,7 @@ import { MeetingsProvider } from './context/MeetingsContext'
 import { BadgesProvider } from './context/BadgesContext'
 import { ToastProvider } from './context/ToastContext'
 import { NotificationProvider } from './context/NotificationContext'
+import { UnreadProvider } from './context/UnreadContext'
 import './index.css'
 import App from './App.jsx'
 
@@ -18,6 +19,7 @@ createRoot(document.getElementById('root')).render(
         <AuthProvider>
           <ToastProvider>
             <NotificationProvider>
+            <UnreadProvider>
               <EventsProvider>
                 <MeetingsProvider>
                   <BadgesProvider>
@@ -25,6 +27,7 @@ createRoot(document.getElementById('root')).render(
                   </BadgesProvider>
                 </MeetingsProvider>
               </EventsProvider>
+            </UnreadProvider>
             </NotificationProvider>
           </ToastProvider>
         </AuthProvider>

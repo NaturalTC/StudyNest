@@ -19,7 +19,18 @@ const MD = {
  * One chat line. `grouped` = same sender as the message above, so the
  * avatar and name are dropped and the spacing tightens.
  */
-function ChatMessage({ message, isOwn, avatarSrc, grouped = false }) {
+// A shared photo; tap to open full size in a new tab
+function Photo({ src, own, onLoad }) {
+  return (
+    <a href={src} target="_blank" rel="noopener noreferrer"
+      className={`block overflow-hidden rounded-xl border border-line bg-sunken ${own ? 'rounded-tr-sm' : 'rounded-tl-sm'}`}>
+      <img src={src} alt="Shared photo" onLoad={onLoad} className="max-h-80 w-auto max-w-full object-contain" />
+      <span className="sr-only"> (opens full size in a new tab)</span>
+    </a>
+  )
+}
+
+function ChatMessage({ message, isOwn, avatarSrc, grouped = false, onMediaLoad }) {
   const isSystem = message.sender === 'system'
   const isAI     = message.sender === 'AI Assistant'
 
@@ -58,9 +69,12 @@ function ChatMessage({ message, isOwn, avatarSrc, grouped = false }) {
     return (
       <div className={`flex flex-col items-end ${grouped ? 'mt-1' : 'mt-5'}`}>
         {!grouped && <span className="mb-1 text-2xs text-muted">{message.timestamp}</span>}
-        <div className="max-w-[80%] whitespace-pre-wrap break-words rounded-xl rounded-tr-sm bg-action px-3.5 py-2 text-sm leading-relaxed text-white dark:text-owl">
-          {message.text}
-        </div>
+        {message.imageUrl && <div className="mb-1 max-w-[80%]"><Photo src={message.imageUrl} own onLoad={onMediaLoad} /></div>}
+        {message.text && (
+          <div className="max-w-[80%] whitespace-pre-wrap break-words rounded-xl rounded-tr-sm bg-action px-3.5 py-2 text-sm leading-relaxed text-white dark:text-owl">
+            {message.text}
+          </div>
+        )}
       </div>
     )
   }
@@ -77,9 +91,12 @@ function ChatMessage({ message, isOwn, avatarSrc, grouped = false }) {
             <span className="text-2xs text-muted">{message.timestamp}</span>
           </p>
         )}
-        <div className="w-fit whitespace-pre-wrap break-words rounded-xl rounded-tl-sm border border-line bg-surface px-3.5 py-2 text-sm leading-relaxed text-ink">
-          {message.text}
-        </div>
+        {message.imageUrl && <div className="mb-1"><Photo src={message.imageUrl} onLoad={onMediaLoad} /></div>}
+        {message.text && (
+          <div className="w-fit whitespace-pre-wrap break-words rounded-xl rounded-tl-sm border border-line bg-surface px-3.5 py-2 text-sm leading-relaxed text-ink">
+            {message.text}
+          </div>
+        )}
       </div>
     </div>
   )
