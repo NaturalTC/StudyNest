@@ -2,7 +2,7 @@ import { lazy, Suspense } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { useAuth } from './context/AuthContext'
 import ProtectedRoute from './components/ProtectedRoute'
-import { FullPageSpinner } from './components/ui'
+import { FullPageSpinner, ConnectionProblem } from './components/ui'
 import Home from './pages/Home'
 import Login from './pages/Login'
 const Register = lazy(() => import('./pages/Register'))
@@ -27,7 +27,7 @@ const DirectMessage = lazy(() => import('./pages/DirectMessage'))
 // Requires a token, but blocks users who already have a profile
 // (prevents someone from re-running setup and overwriting their data)
 function SetupRoute({ children }) {
-  const { profile, loading } = useAuth()
+  const { profile, loading, loadError, retry } = useAuth()
   const token = localStorage.getItem('token')
 
   if (loading) {
@@ -35,6 +35,7 @@ function SetupRoute({ children }) {
   }
 
   if (!token) return <Navigate to="/login" replace />
+  if (loadError) return <ConnectionProblem onRetry={retry} />
   if (profile) return <Navigate to="/profile" replace />
   return children
 }

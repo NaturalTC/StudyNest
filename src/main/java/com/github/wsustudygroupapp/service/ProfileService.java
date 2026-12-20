@@ -7,7 +7,9 @@ import com.github.wsustudygroupapp.model.User;
 import com.github.wsustudygroupapp.repository.ProfileRepository;
 import com.github.wsustudygroupapp.repository.UserRepository;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
@@ -53,6 +55,10 @@ public class ProfileService {
         // resolve the User account so we can link the profile to it
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found: " + email));
+        // one profile per account: answer clearly instead of hitting the unique constraint
+        if (profileRepository.findByUserId(user.getId()).isPresent()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "You already have a profile");
+        }
         // build and populate the new profile from the request body
         Profile profile = new Profile();
         profile.setUser(user);

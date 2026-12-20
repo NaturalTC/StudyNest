@@ -9,7 +9,7 @@ const YEAR_OPTIONS = ['Freshman', 'Sophomore', 'Junior', 'Senior']
 
 export default function SetupProfile() {
   const navigate = useNavigate()
-  const { setProfile } = useAuth()
+  const { setProfile, refreshProfile } = useAuth()
 
   const [form, setForm] = useState({ name: '', major: '', year: '', bio: '' })
   const [loading, setLoading] = useState(false)
@@ -28,7 +28,13 @@ export default function SetupProfile() {
       setProfile(res.data)
       navigate('/profile')
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to save profile. Please try again.')
+      if (err.response?.status === 409) {
+        // already set up (e.g. this page was reached during a connection hiccup)
+        refreshProfile()
+        navigate('/profile')
+        return
+      }
+      setError(err.response?.data?.message || "Couldn't save your profile. Check your connection and try again.")
     } finally {
       setLoading(false)
     }
