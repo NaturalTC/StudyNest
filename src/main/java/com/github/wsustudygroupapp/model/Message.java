@@ -51,6 +51,10 @@ public class Message {
     @Column(name = "dm_room_id")
     private String dmRoomId;
 
+    /** S3 URL of a photo attached to the message, or null for text-only messages. */
+    @Column
+    private String imageUrl;
+
     /** Timestamp of when the message was sent — set automatically by the server. */
     @Column(nullable = false)
     private LocalDateTime sentAt = LocalDateTime.now();

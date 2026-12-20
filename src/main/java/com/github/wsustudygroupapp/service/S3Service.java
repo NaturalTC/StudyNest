@@ -65,4 +65,22 @@ public class S3Service {
         if (filename == null || !filename.contains(".")) return "";
         return "." + filename.substring(filename.lastIndexOf('.') + 1).toLowerCase();
     }
+
+    /**
+     * Uploads a photo shared in a group chat. The caller has already checked the type,
+     * so the stored content type and extension come from that allowlist, never the filename.
+     */
+    public String uploadChatImage(MultipartFile file, Long groupId, String contentType, String extension) throws IOException {
+        String key = "chat-images/" + groupId + "/" + UUID.randomUUID() + extension;
+        s3Client.putObject(
+                PutObjectRequest.builder()
+                        .bucket(bucket)
+                        .key(key)
+                        .contentType(contentType)
+                        .build(),
+                RequestBody.fromInputStream(file.getInputStream(), file.getSize())
+        );
+        log.info("Uploaded chat image for groupId={} to key={}", groupId, key);
+        return "https://" + bucket + ".s3." + region + ".amazonaws.com/" + key;
+    }
 }

@@ -7,6 +7,8 @@ import com.github.wsustudygroupapp.model.StudyGroup;
 import com.github.wsustudygroupapp.service.ChatService;
 import com.github.wsustudygroupapp.service.ChatAccessService;
 import com.github.wsustudygroupapp.service.ReadStateService;
+import com.github.wsustudygroupapp.service.ChatImageService;
+import com.github.wsustudygroupapp.dto.MessageDTO;
 import com.github.wsustudygroupapp.service.StudyGroupService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -31,11 +33,14 @@ public class StudyGroupController {
     private final ChatService chatService;
     private final ChatAccessService chatAccessService;
     private final ReadStateService readStateService;
+    private final ChatImageService chatImageService;
 
     public StudyGroupController(StudyGroupService studyGroupService, ChatService chatService,
-                                ChatAccessService chatAccessService, ReadStateService readStateService) {
+                                ChatAccessService chatAccessService, ReadStateService readStateService,
+                                ChatImageService chatImageService) {
         this.chatAccessService = chatAccessService;
         this.readStateService = readStateService;
+        this.chatImageService = chatImageService;
         this.studyGroupService = studyGroupService;
         this.chatService = chatService;
     }
@@ -137,5 +142,15 @@ public class StudyGroupController {
                                          @AuthenticationPrincipal UserDetails userDetails) {
         readStateService.markRead(groupId, userDetails.getUsername());
         return ResponseEntity.noContent().build();
+    }
+
+    // share a photo in the group chat (members only, image up to 5 MB, optional caption)
+    @Operation(summary = "Send a photo to a group chat")
+    @PostMapping("/{groupId}/messages/image")
+    public ResponseEntity<MessageDTO> sendImage(@PathVariable Long groupId,
+                                                @RequestParam("file") MultipartFile file,
+                                                @RequestParam(value = "caption", required = false) String caption,
+                                                @AuthenticationPrincipal UserDetails userDetails) throws IOException {
+        return ResponseEntity.ok(chatImageService.sendImage(groupId, userDetails.getUsername(), file, caption));
     }
 }

@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useParams } from 'react-router-dom'
 import { Client } from '@stomp/stompjs'
-import { SendHorizontal, Smile, Sparkles, BellPlus, PanelRight, X } from 'lucide-react'
+import { SendHorizontal, Smile, Sparkles, BellPlus, PanelRight, X, ImagePlus } from 'lucide-react'
 import AppShell from '../components/AppShell'
 import ChatMessage from '../components/ChatMessage'
 import MembersSidebar from '../components/MembersSidebar'
@@ -12,6 +12,7 @@ import { useAuth } from '../context/AuthContext'
 import { useNotifications } from '../context/NotificationContext'
 import api from '../api/axios'
 import { useUnread } from '../context/UnreadContext'
+import { useToast } from '../context/ToastContext'
 
 // "3:04 PM" today, "Yesterday, 3:04 PM", otherwise "Mar 4, 3:04 PM"
 function formatTime(isoStr) {
@@ -48,6 +49,9 @@ function GroupChat() {
   const [aiOpen,        setAiOpen]        = useState(false)
   const [aiInput,       setAiInput]       = useState('')
   const [aiLoading,     setAiLoading]     = useState(false)
+  const [uploading,     setUploading]     = useState(false)
+  const { addToast } = useToast()
+  const fileInputRef   = useRef(null)
 
   const stompClientRef = useRef(null)
   const messagesEndRef = useRef(null)
@@ -82,6 +86,7 @@ function GroupChat() {
           id: msg.id,
           sender: msg.sender?.name ?? msg.senderName ?? 'Unknown',
           text: msg.content,
+          imageUrl: msg.imageUrl,
           timestamp: formatTime(msg.sentAt),
         }))
 
@@ -123,6 +128,7 @@ function GroupChat() {
             id: `ws-${Date.now()}-${Math.random()}`,
             sender: dto.senderName,
             text: dto.content,
+            imageUrl: dto.imageUrl,
             timestamp: formatTime(dto.sentAt),
           }])
         })
@@ -169,6 +175,36 @@ function GroupChat() {
       inputRef.current.style.overflowY = 'hidden'
     }
     inputRef.current?.focus()
+  }
+
+  // Photos go over REST; the server broadcasts them back through the chat socket.
+  // Whatever's typed in the box is sent as the caption.
+  const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
+  const handlePhotoPicked = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    if (!PHOTO_TYPES.includes(file.type)) {
+      addToast({ title: "That file can't be sent", description: 'Send a JPEG, PNG, GIF or WebP image.', type: 'error' })
+      return
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      addToast({ title: 'That photo is too large', description: 'Photos can be up to 5 MB.', type: 'error' })
+      return
+    }
+    const form = new FormData()
+    form.append('file', file)
+    if (input.trim()) form.append('caption', input.trim())
+    setUploading(true)
+    try {
+      await api.post(`/groups/${parsedGroupId}/messages/image`, form, { headers: { 'Content-Type': 'multipart/form-data' } })
+      setInput('')
+      refreshProfile()
+    } catch (err) {
+      addToast({ title: "Couldn't send the photo", description: err.response?.data?.message || 'Check your connection and try again.', type: 'error' })
+    } finally {
+      setUploading(false)
+    }
   }
 
   const handleEmojiSend = (emoji) => {
@@ -261,6 +297,7 @@ function GroupChat() {
                       message={message}
                       isOwn={message.sender === profile?.name}
                       avatarSrc={picByName[message.sender]}
+                      onMediaLoad={() => messagesEndRef.current?.scrollIntoView({ block: 'end' })}
                       grouped={prev && prev.sender === message.sender && prev.sender !== 'system'}
                     />
                   )
@@ -307,6 +344,12 @@ function GroupChat() {
                   </div>
                 )}
               </div>
+              <button type="button" onClick={() => fileInputRef.current?.click()} disabled={!connected || uploading}
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-sunken hover:text-ink disabled:opacity-50"
+                aria-label={uploading ? 'Sending photo' : 'Send a photo'}>
+                {uploading ? <Spinner className="h-4 w-4" /> : <ImagePlus className="h-5 w-5" />}
+              </button>
+              <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/gif,image/webp" className="hidden" onChange={handlePhotoPicked} />
               <textarea
                 ref={inputRef}
                 rows={1}
