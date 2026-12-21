@@ -51,7 +51,8 @@ public class ChatController {
         dto.setStudyGroupId(groupId);
         dto.setDmRoomId(null);
         dto.setSentAt(LocalDateTime.now());
-        dto.setImageUrl(null); // photos only come through the upload endpoint
+        dto.setImageUrl(null); // photos and files only come through the upload endpoints
+        clearFile(dto);
         chatService.saveMessageFrom(principal.getName(), dto);
         return dto;
     }
@@ -63,7 +64,8 @@ public class ChatController {
         dto.setDmRoomId(dmRoomId);
         dto.setStudyGroupId(null);
         dto.setSentAt(LocalDateTime.now());
-        dto.setImageUrl(null); // photos only come through the upload endpoint
+        dto.setImageUrl(null); // photos and files only come through the upload endpoints
+        clearFile(dto);
         chatService.saveMessageFrom(principal.getName(), dto);
         return dto;
     }
@@ -83,6 +85,14 @@ public class ChatController {
     public void leaveDm(SimpMessageHeaderAccessor headerAccessor,
                         @DestinationVariable String dmRoomId) {
         activeDmTracker.leave(headerAccessor.getSessionId());
+    }
+
+    /** Clients can't attach a file over the socket, so whatever they put in these fields is dropped. */
+    private static void clearFile(MessageDTO dto) {
+        dto.setFileUrl(null);
+        dto.setFileName(null);
+        dto.setFileSize(null);
+        dto.setFileType(null);
     }
 
     @EventListener

@@ -25,6 +25,11 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
     /** Returns all DMs in a room sorted oldest to newest. Used to load DM history. */
     List<Message> findByDmRoomIdOrderBySentAtAsc(String dmRoomId);
 
+    /** Every photo and file shared in a group, newest first. Backs the group Files view. */
+    @Query("SELECT m FROM Message m WHERE m.studyGroup.id = :groupId " +
+           "AND (m.fileUrl IS NOT NULL OR m.imageUrl IS NOT NULL) ORDER BY m.sentAt DESC, m.id DESC")
+    List<Message> findSharedFiles(@Param("groupId") Long groupId);
+
     /**
      * Counts group messages sent after a moment, ignoring the reader's own messages.
      * Messages with no sender (system / AI) still count.
