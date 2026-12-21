@@ -38,6 +38,7 @@ public class ChatFileServiceTest {
     @Mock private S3Service s3Service;
     @Mock private GamificationService gamificationService;
     @Mock private SimpMessagingTemplate messagingTemplate;
+    @Mock private NotificationService notificationService;
 
     private ChatFileService chatFileService;
 
@@ -59,7 +60,7 @@ public class ChatFileServiceTest {
         // the real membership check, backed by the mocked repositories
         ChatAccessService access = new ChatAccessService(profileRepository, studyGroupRepository);
         chatFileService = new ChatFileService(access, studyGroupRepository, messageRepository,
-                s3Service, gamificationService, messagingTemplate);
+                s3Service, gamificationService, messagingTemplate, notificationService);
     }
 
     private MockMultipartFile file(String name, String type, int bytes) {
@@ -94,6 +95,22 @@ public class ChatFileServiceTest {
         assertSame(group, saved.getValue().getStudyGroup());
         verify(messagingTemplate).convertAndSend("/topic/chat/4", dto);
         verify(gamificationService).awardPoints(1L, 1);
+    }
+
+    @Test
+    void captionMentionsNotifyClassmates() throws Exception {
+        stubUpload();
+        chatFileService.sendFile(4L, EMAIL, file("guide.pdf", "application/pdf", 10), "@everyone study guide");
+        verify(notificationService).notifyMentions(group, me, "@everyone study guide");
+    }
+
+    @Test
+    void mentionFailureStillSendsTheFile() throws Exception {
+        stubUpload();
+        doThrow(new RuntimeException("db down")).when(notificationService).notifyMentions(any(), any(), anyString());
+        MessageDTO dto = chatFileService.sendFile(4L, EMAIL, file("guide.pdf", "application/pdf", 10), "@Sam look");
+        assertEquals("https://s3/f", dto.getFileUrl());
+        verify(messagingTemplate).convertAndSend("/topic/chat/4", dto);
     }
 
     @ParameterizedTest
