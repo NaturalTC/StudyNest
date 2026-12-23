@@ -301,7 +301,7 @@ function GroupChat() {
 
   return (
     <AppShell bleed>
-      <div className="flex h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] lg:h-dvh">
+      <div className="flex h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] md:h-[calc(100dvh-3.5rem)]">
 
         {/* ── Thread ── */}
         <section className="flex min-w-0 flex-1 flex-col bg-paper">

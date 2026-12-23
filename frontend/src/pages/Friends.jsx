@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Search, X, MessageCircle, UserPlus, Users } from 'lucide-react'
 import AppShell from '../components/AppShell'
 import { Avatar, PageHeader, EmptyState, Spinner, Modal } from '../components/ui'
@@ -82,7 +82,12 @@ function Friends() {
   const [loading,      setLoading]      = useState(true)
 
   const [activeTab,     setActiveTab]     = useState('friends')
-  const [search,        setSearch]        = useState('')
+  // The top-bar search links here with ?q=; follow it when it changes.
+  const [searchParams] = useSearchParams()
+  const urlQuery = searchParams.get('q') ?? ''
+  const [search, setSearch] = useState(urlQuery)
+  const [seenQuery, setSeenQuery] = useState(urlQuery)
+  if (urlQuery !== seenQuery) { setSeenQuery(urlQuery); setSearch(urlQuery) }
   const [searchResults, setSearchResults] = useState(null)
   const [searchLoading, setSearchLoading] = useState(false)
   const searchTimeout = useRef(null)
