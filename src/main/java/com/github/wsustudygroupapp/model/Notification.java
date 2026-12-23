@@ -33,7 +33,9 @@ public class Notification {
         /** A session the student's group scheduled starts within the hour. */
         SESSION_REMINDER,
         /** Someone @mentioned the student (or @everyone) in a group chat. */
-        MENTION
+        MENTION,
+        /** Someone commented on the student's feed post. */
+        POST_COMMENT
     }
 
     /** Auto-generated primary key. */
