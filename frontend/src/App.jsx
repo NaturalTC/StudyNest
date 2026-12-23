@@ -23,6 +23,7 @@ const Meetings = lazy(() => import('./pages/Meetings'))
 const Friends = lazy(() => import('./pages/Friends'))
 const CourseStudents = lazy(() => import('./pages/CourseStudents'))
 const DirectMessage = lazy(() => import('./pages/DirectMessage'))
+const Feed = lazy(() => import('./pages/Feed'))
 
 // Requires a token, but blocks users who already have a profile
 // (prevents someone from re-running setup and overwriting their data)
@@ -57,6 +58,7 @@ function App() {
 
         <Route path="/setup-profile"       element={<SetupRoute><SetupProfile /></SetupRoute>} />
 
+        <Route path="/home"                element={<ProtectedRoute><Feed /></ProtectedRoute>}         />
         <Route path="/profile"             element={<ProtectedRoute><Profile /></ProtectedRoute>}      />
         <Route path="/study-groups"        element={<ProtectedRoute><StudyGroups /></ProtectedRoute>}  />
         <Route path="/group-chat"           element={<ProtectedRoute><GroupChatIndex /></ProtectedRoute>} />
