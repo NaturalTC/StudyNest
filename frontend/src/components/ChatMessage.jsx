@@ -3,6 +3,7 @@ import { Sparkles } from 'lucide-react'
 import { Avatar } from './ui'
 import MentionText from './MentionText'
 import { mentionsName } from '../lib/mentions'
+import FileCard from './FileCard'
 
 const MD = {
   strong: ({ children }) => <strong className="font-semibold text-ink">{children}</strong>,
@@ -72,6 +73,11 @@ function ChatMessage({ message, isOwn, avatarSrc, grouped = false, onMediaLoad, 
       <div className={`flex flex-col items-end ${grouped ? 'mt-1' : 'mt-5'}`}>
         {!grouped && <span className="mb-1 text-2xs text-muted">{message.timestamp}</span>}
         {message.imageUrl && <div className="mb-1 max-w-[80%]"><Photo src={message.imageUrl} own onLoad={onMediaLoad} /></div>}
+        {message.fileUrl && (
+          <div className="mb-1 flex max-w-[80%] justify-end">
+            <FileCard url={message.fileUrl} name={message.fileName} size={message.fileSize} type={message.fileType} own />
+          </div>
+        )}
         {message.text && (
           <div className="max-w-[80%] whitespace-pre-wrap break-words rounded-xl rounded-tr-sm bg-action px-3.5 py-2 text-sm leading-relaxed text-white dark:text-owl">
             <MentionText text={message.text} names={memberNames} onDark />
@@ -96,6 +102,11 @@ function ChatMessage({ message, isOwn, avatarSrc, grouped = false, onMediaLoad, 
           </p>
         )}
         {message.imageUrl && <div className="mb-1"><Photo src={message.imageUrl} onLoad={onMediaLoad} /></div>}
+        {message.fileUrl && (
+          <div className="mb-1">
+            <FileCard url={message.fileUrl} name={message.fileName} size={message.fileSize} type={message.fileType} />
+          </div>
+        )}
         {message.text && (
           <div className={`w-fit whitespace-pre-wrap break-words rounded-xl rounded-tl-sm border px-3.5 py-2 text-sm leading-relaxed text-ink ${mentioned ? 'border-lamp/60 bg-lamp-soft/60' : 'border-line bg-surface'}`}>
             <MentionText text={message.text} names={memberNames} me={myName} />
