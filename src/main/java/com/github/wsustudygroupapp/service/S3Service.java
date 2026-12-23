@@ -9,6 +9,8 @@ import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 
 import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
 @Slf4j
@@ -81,6 +83,28 @@ public class S3Service {
                 RequestBody.fromInputStream(file.getInputStream(), file.getSize())
         );
         log.info("Uploaded chat image for groupId={} to key={}", groupId, key);
+        return "https://" + bucket + ".s3." + region + ".amazonaws.com/" + key;
+    }
+
+    /**
+     * Uploads a document shared in a group chat. As with photos, the content type and extension
+     * come from the caller's allowlist. The original name only goes in Content-Disposition
+     * (percent-encoded) so downloads keep a sensible name; it never becomes part of the key.
+     */
+    public String uploadChatFile(MultipartFile file, Long groupId, String contentType, String extension,
+                                 String displayName) throws IOException {
+        String key = "chat-files/" + groupId + "/" + UUID.randomUUID() + extension;
+        String encoded = URLEncoder.encode(displayName, StandardCharsets.UTF_8).replace("+", "%20");
+        s3Client.putObject(
+                PutObjectRequest.builder()
+                        .bucket(bucket)
+                        .key(key)
+                        .contentType(contentType)
+                        .contentDisposition("inline; filename*=UTF-8''" + encoded)
+                        .build(),
+                RequestBody.fromInputStream(file.getInputStream(), file.getSize())
+        );
+        log.info("Uploaded chat file for groupId={} to key={}", groupId, key);
         return "https://" + bucket + ".s3." + region + ".amazonaws.com/" + key;
     }
 }

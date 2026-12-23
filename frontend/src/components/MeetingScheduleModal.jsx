@@ -9,7 +9,9 @@ function defaultDatetime() {
   const d = new Date()
   d.setDate(d.getDate() + 1)
   d.setHours(12, 0, 0, 0)
-  return d.toISOString().slice(0, 16)
+  // local wall time, not toISOString (that's UTC and would show 5 PM instead of noon)
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
 // Converts an ISO/LocalDateTime string into the value format that <input type="datetime-local">

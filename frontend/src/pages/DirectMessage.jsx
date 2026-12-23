@@ -153,7 +153,7 @@ function DirectMessage() {
 
   return (
     <AppShell bleed>
-      <section className="flex h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] flex-col bg-paper lg:h-dvh">
+      <section className="flex h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] flex-col bg-paper md:h-[calc(100dvh-3.5rem)]">
         <header className="flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <button onClick={() => navigate(-1)} className="rounded-lg p-1.5 text-muted hover:bg-sunken hover:text-ink" aria-label="Go back">

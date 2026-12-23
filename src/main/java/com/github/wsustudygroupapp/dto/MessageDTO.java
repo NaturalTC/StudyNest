@@ -31,4 +31,16 @@ public class MessageDTO {
 
     /** S3 URL of an attached photo, if any. */
     private String imageUrl;
+
+    /** S3 URL of an attached document, if any. Only set by the server. */
+    private String fileUrl;
+
+    /** Original (cleaned) name of the attached document. */
+    private String fileName;
+
+    /** Size of the attached document in bytes. */
+    private Long fileSize;
+
+    /** Content type of the attached document. */
+    private String fileType;
 }
