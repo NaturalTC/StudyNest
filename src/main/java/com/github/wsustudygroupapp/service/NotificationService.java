@@ -161,6 +161,16 @@ public class NotificationService {
                 saveNotification(member, message, NotificationType.MENTION, group.getId()));
     }
 
+    /**
+     * Tells a post's author that someone commented on it. The caller skips this when the
+     * author comments on their own post. relatedEntityId is the post.
+     */
+    public void notifyPostComment(Profile postAuthor, Profile commenter, Long postId) {
+        if (postAuthor == null || commenter == null) return;
+        saveNotification(postAuthor, commenter.getName() + " commented on your post",
+                NotificationType.POST_COMMENT, postId);
+    }
+
     /** Notifies all group members (except the scheduler) that a new session was scheduled. */
     public void notifySessionScheduled(MeetingSession session) {
         Profile scheduler = session.getScheduledBy();
