@@ -8,6 +8,10 @@ import Composer from '../components/feed/Composer'
 import SessionsStrip from '../components/feed/SessionsStrip'
 import PostCard from '../components/feed/PostCard'
 import PostSkeleton from '../components/feed/PostSkeleton'
+import AppShell from '../components/AppShell'
+import SocialLayout from '../components/SocialLayout'
+import ShortcutsRail from '../components/ShortcutsRail'
+import ContactsRail from '../components/ContactsRail'
 
 const PAGE_SIZE = 10
 
@@ -128,55 +132,59 @@ export default function Feed() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[680px] space-y-4">
-      <SessionsStrip />
-      <Composer ref={composerRef} onSubmit={handleCreate} />
+    <AppShell wide>
+      <SocialLayout left={<ShortcutsRail />} right={<ContactsRail />}>
+          <div className="mx-auto w-full max-w-[680px] space-y-4">
+            <SessionsStrip />
+            <Composer ref={composerRef} onSubmit={handleCreate} />
 
-      {status === 'loading' && (
-        <div className="space-y-4" aria-busy="true" aria-label="Loading posts">
-          <PostSkeleton /><PostSkeleton /><PostSkeleton />
-        </div>
-      )}
+            {status === 'loading' && (
+              <div className="space-y-4" aria-busy="true" aria-label="Loading posts">
+                <PostSkeleton /><PostSkeleton /><PostSkeleton />
+              </div>
+            )}
 
-      {status === 'error' && (
-        <div className="rounded-xl border border-line/70 bg-surface shadow-lift" role="alert">
-          <EmptyState icon={WifiOff} title="Couldn't load your feed"
-            body="Something went wrong reaching StudyNest. Check your connection and try again."
-            action={<button type="button" className="btn-primary" onClick={loadFirst}><RefreshCw className="h-4 w-4" /> Try again</button>} />
-        </div>
-      )}
+            {status === 'error' && (
+              <div className="rounded-xl border border-line/70 bg-surface shadow-lift" role="alert">
+                <EmptyState icon={WifiOff} title="Couldn't load your feed"
+                  body="Something went wrong reaching StudyNest. Check your connection and try again."
+                  action={<button type="button" className="btn-primary" onClick={loadFirst}><RefreshCw className="h-4 w-4" /> Try again</button>} />
+              </div>
+            )}
 
-      {status === 'ready' && posts.length === 0 && (
-        <div className="rounded-xl border border-line/70 bg-surface shadow-lift">
-          <EmptyState icon={NotebookPen} title="Your feed is quiet."
-            body="Post a question or share notes with your classmates."
-            action={<button type="button" className="btn-primary" onClick={() => composerRef.current?.focus()}>Write a post</button>} />
-        </div>
-      )}
+            {status === 'ready' && posts.length === 0 && (
+              <div className="rounded-xl border border-line/70 bg-surface shadow-lift">
+                <EmptyState icon={NotebookPen} title="Your feed is quiet."
+                  body="Post a question or share notes with your classmates."
+                  action={<button type="button" className="btn-primary" onClick={() => composerRef.current?.focus()}>Write a post</button>} />
+              </div>
+            )}
 
-      {status === 'ready' && posts.length > 0 && (
-        <div className="space-y-4" aria-label="Posts" role="feed" aria-busy={loadingMore}>
-          {posts.map(p => (
-            <PostCard key={p.id} post={p}
-              onChange={(updater) => updatePost(p.id, updater)}
-              onDelete={() => handleDelete(p)} />
-          ))}
-        </div>
-      )}
+            {status === 'ready' && posts.length > 0 && (
+              <div className="space-y-4" aria-label="Posts" role="feed" aria-busy={loadingMore}>
+                {posts.map(p => (
+                  <PostCard key={p.id} post={p}
+                    onChange={(updater) => updatePost(p.id, updater)}
+                    onDelete={() => handleDelete(p)} />
+                ))}
+              </div>
+            )}
 
-      {status === 'ready' && posts.length > 0 && (
-        <div ref={sentinelRef} className="flex min-h-[56px] items-center justify-center pb-6">
-          {loadingMore && <Spinner />}
-          {moreError && (
-            <button type="button" onClick={loadMore} className="btn-secondary btn-sm">
-              <RefreshCw className="h-3.5 w-3.5" /> Couldn't load more. Retry
-            </button>
-          )}
-          {!loadingMore && !moreError && nextBefore == null && (
-            <p className="text-xs font-semibold text-muted">You're all caught up</p>
-          )}
-        </div>
-      )}
-    </div>
+            {status === 'ready' && posts.length > 0 && (
+              <div ref={sentinelRef} className="flex min-h-[56px] items-center justify-center pb-6">
+                {loadingMore && <Spinner />}
+                {moreError && (
+                  <button type="button" onClick={loadMore} className="btn-secondary btn-sm">
+                    <RefreshCw className="h-3.5 w-3.5" /> Couldn't load more. Retry
+                  </button>
+                )}
+                {!loadingMore && !moreError && nextBefore == null && (
+                  <p className="text-xs font-semibold text-muted">You're all caught up</p>
+                )}
+              </div>
+            )}
+          </div>
+      </SocialLayout>
+    </AppShell>
   )
 }
