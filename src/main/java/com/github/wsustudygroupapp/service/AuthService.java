@@ -19,7 +19,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.util.UUID;
 
 // Jose — handles all authentication logic
-// register() → validate email domain, hash password, save user + profile, send verification email
+// register() → validate email domain, hash password, save user + profile, send verification email (rate-limited per address)
 // verify() → find user by token, mark as verified
 // login() → rate-limit check, check credentials (generic error), check verified, return JWT
 
@@ -33,6 +33,7 @@ public class AuthService {
     private final JavaMailSender mailSender;
     private final JwtUtil jwtUtil;
     private final LoginAttemptService loginAttemptService;
+    private final EmailRateLimiter emailRateLimiter;
 
     // Same message for unknown email and wrong password so login can't be used to probe which emails exist
     static final String INVALID_CREDENTIALS = "Invalid email or password";
@@ -62,13 +63,15 @@ public class AuthService {
                        PasswordEncoder passwordEncoder,
                        JavaMailSender mailSender,
                        JwtUtil jwtUtil,
-                       LoginAttemptService loginAttemptService) {
+                       LoginAttemptService loginAttemptService,
+                       EmailRateLimiter emailRateLimiter) {
         this.userRepository = userRepository;
         this.profileRepository = profileRepository;
         this.passwordEncoder = passwordEncoder;
         this.mailSender = mailSender;
         this.jwtUtil = jwtUtil;
         this.loginAttemptService = loginAttemptService;
+        this.emailRateLimiter = emailRateLimiter;
         this.dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
@@ -120,12 +123,9 @@ public class AuthService {
         profileRepository.save(profile);
 
         // Send the verification email — when they click it, GET /auth/verify?token=... fires
-        SimpleMailMessage message = new SimpleMailMessage();
-        message.setFrom(mailFrom);
-        message.setTo(request.getEmail());
-        message.setSubject("Verify your WSU Study Group account");
-        message.setText("Click to verify your account: " + frontendUrl + "/verify?token=" + verificationToken);
-        mailSender.send(message);
+        // Shares the per-address verification limit with resend-verification. If it's hit the account
+        // is still created; they can ask for a new link once the limit resets.
+        sendVerificationEmail(request.getEmail(), verificationToken);
     }
 
     /*
@@ -211,10 +211,27 @@ public class AuthService {
             return;
         }
 
+        // Inbox-flood guard — over the limit we quietly skip it (and keep the old token valid)
+        if (!emailRateLimiter.tryAcquireEmail(EmailRateLimiter.Kind.VERIFICATION, email)) {
+            log.warn("resendVerification — email rate limit hit for email={}, not sending", email);
+            return;
+        }
+
         String verificationToken = UUID.randomUUID().toString();
         user.setVerificationToken(verificationToken);
         userRepository.save(user);
+        mailVerificationLink(email, verificationToken);
+    }
 
+    private void sendVerificationEmail(String email, String verificationToken) {
+        if (!emailRateLimiter.tryAcquireEmail(EmailRateLimiter.Kind.VERIFICATION, email)) {
+            log.warn("register — email rate limit hit for email={}, verification email not sent", email);
+            return;
+        }
+        mailVerificationLink(email, verificationToken);
+    }
+
+    private void mailVerificationLink(String email, String verificationToken) {
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(mailFrom);
         message.setTo(email);
@@ -231,6 +248,14 @@ public class AuthService {
         if (user == null)
         {
             log.info("forgotPassword — no account for email={}, not sending", request.getEmail());
+            return;
+        }
+
+        // Inbox-flood guard — over the limit we quietly skip it; the caller gets the same generic
+        // success (a 429 here would confirm the account exists) and any earlier link still works
+        if (!emailRateLimiter.tryAcquireEmail(EmailRateLimiter.Kind.PASSWORD_RESET, request.getEmail()))
+        {
+            log.warn("forgotPassword — email rate limit hit for email={}, not sending", request.getEmail());
             return;
         }
 
