@@ -55,6 +55,22 @@ public class Message {
     @Column
     private String imageUrl;
 
+    /** S3 URL of a document attached to the message (PDF, slides, notes...), or null. */
+    @Column(length = 512)
+    private String fileUrl;
+
+    /** Original name of the attached document, cleaned up for display. */
+    @Column(length = 255)
+    private String fileName;
+
+    /** Size of the attached document in bytes. */
+    @Column
+    private Long fileSize;
+
+    /** Content type the document was stored with (from the server allowlist). */
+    @Column(length = 128)
+    private String fileType;
+
     /** Timestamp of when the message was sent — set automatically by the server. */
     @Column(nullable = false)
     private LocalDateTime sentAt = LocalDateTime.now();
