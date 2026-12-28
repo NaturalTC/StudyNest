@@ -220,4 +220,12 @@ class EmailRateLimiterTest {
         blank.addHeader("X-Forwarded-For", "  ");
         assertEquals("10.0.0.1", trusting.clientIp(blank));
     }
+
+    @Test
+    void ipLimitOffMeansNoRequestIsEverRefused() {
+        EmailRateLimiter off = new EmailRateLimiter(clock, false, false);
+        org.springframework.mock.web.MockHttpServletRequest req = new org.springframework.mock.web.MockHttpServletRequest();
+        req.setRemoteAddr("130.176.1.1"); // one CloudFront edge address for everybody
+        for (int i = 0; i < 500; i++) off.checkIp(req);
+    }
 }
