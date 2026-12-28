@@ -47,18 +47,31 @@ public class EmailRateLimiter {
 
     private final Clock clock;
     private final boolean trustForwardedFor;
+    private final boolean ipLimitEnabled;
     private final Map<String, Deque<Instant>> emailSends = new ConcurrentHashMap<>();
     private final Map<String, Deque<Instant>> ipRequests = new ConcurrentHashMap<>();
 
+    /*
+        The per-IP limit is off unless app.ip-rate-limit.enabled=true. In production the API sits
+        behind CloudFront, so getRemoteAddr() is a CloudFront edge address shared by many students;
+        limiting on it would throttle everyone together. Only turn it on once the real client
+        address is known (see app.trust-forwarded-for).
+     */
     @Autowired
-    public EmailRateLimiter(@Value("${app.trust-forwarded-for:false}") boolean trustForwardedFor) {
-        this(Clock.systemUTC(), trustForwardedFor);
+    public EmailRateLimiter(@Value("${app.trust-forwarded-for:false}") boolean trustForwardedFor,
+                            @Value("${app.ip-rate-limit.enabled:false}") boolean ipLimitEnabled) {
+        this(Clock.systemUTC(), trustForwardedFor, ipLimitEnabled);
     }
 
     // Tests pass a fixed/mutable clock
     EmailRateLimiter(Clock clock, boolean trustForwardedFor) {
+        this(clock, trustForwardedFor, true);
+    }
+
+    EmailRateLimiter(Clock clock, boolean trustForwardedFor, boolean ipLimitEnabled) {
         this.clock = clock;
         this.trustForwardedFor = trustForwardedFor;
+        this.ipLimitEnabled = ipLimitEnabled;
     }
 
     /*
@@ -77,6 +90,7 @@ public class EmailRateLimiter {
         Rejected requests aren't counted, so the client gets back in as old requests age out.
      */
     public void checkIp(HttpServletRequest request) {
+        if (!ipLimitEnabled) return;
         String ip = clientIp(request);
         if (ip == null) return;
         if (ipRequests.size() > PURGE_THRESHOLD) purgeStale(ipRequests, IP_WINDOW);

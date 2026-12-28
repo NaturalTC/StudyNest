@@ -32,7 +32,7 @@ class AuthControllerTest {
 
     @BeforeEach
     void setUp() {
-        controller = new AuthController(authService, new EmailRateLimiter(false));
+        controller = new AuthController(authService, new EmailRateLimiter(false, true));
         http = new MockHttpServletRequest();
         http.setRemoteAddr("10.0.0.1");
     }
