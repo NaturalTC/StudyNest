@@ -238,4 +238,47 @@ public class ChatServiceTest {
 
         assertTrue(chatService.getDmHistory("dm-1-2").isEmpty());
     }
+
+    // ── mentions ──────────────────────────────────────────────────────────────
+
+    @Test
+    void saveMessageFrom_groupMessageWithMention_notifiesMentionedMembers() {
+        when(profileRepository.findByUserEmail("brian@westfield.ma.edu")).thenReturn(Optional.of(testProfile));
+        when(studyGroupRepository.findById(42L)).thenReturn(Optional.of(testGroup));
+        MessageDTO dto = new MessageDTO();
+        dto.setStudyGroupId(42L);
+        dto.setContent("@Jamie Chen check this");
+
+        chatService.saveMessageFrom("brian@westfield.ma.edu", dto);
+
+        verify(notificationService).notifyMentions(testGroup, testProfile, "@Jamie Chen check this");
+    }
+
+    @Test
+    void saveMessageFrom_noAtSign_skipsMentionLookup() {
+        when(profileRepository.findByUserEmail("brian@westfield.ma.edu")).thenReturn(Optional.of(testProfile));
+        MessageDTO dto = new MessageDTO();
+        dto.setStudyGroupId(42L);
+        dto.setContent("hello all");
+
+        chatService.saveMessageFrom("brian@westfield.ma.edu", dto);
+
+        verify(studyGroupRepository, never()).findById(any());
+        verify(notificationService, never()).notifyMentions(any(), any(), any());
+    }
+
+    @Test
+    void saveMessageFrom_mentionFailure_stillSavesMessage() {
+        when(profileRepository.findByUserEmail("brian@westfield.ma.edu")).thenReturn(Optional.of(testProfile));
+        when(studyGroupRepository.findById(42L)).thenReturn(Optional.of(testGroup));
+        doThrow(new RuntimeException("boom")).when(notificationService).notifyMentions(any(), any(), any());
+        MessageDTO dto = new MessageDTO();
+        dto.setStudyGroupId(42L);
+        dto.setContent("@everyone hi");
+
+        Message saved = chatService.saveMessageFrom("brian@westfield.ma.edu", dto);
+
+        assertEquals("@everyone hi", saved.getContent());
+        verify(messageRepository).save(saved);
+    }
 }

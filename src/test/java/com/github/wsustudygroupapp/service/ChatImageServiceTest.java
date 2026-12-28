@@ -34,6 +34,7 @@ public class ChatImageServiceTest {
     @Mock private S3Service s3Service;
     @Mock private GamificationService gamificationService;
     @Mock private SimpMessagingTemplate messagingTemplate;
+    @Mock private NotificationService notificationService;
 
     @InjectMocks private ChatImageService chatImageService;
 
@@ -105,5 +106,14 @@ public class ChatImageServiceTest {
                 () -> chatImageService.sendImage(4L, EMAIL, image("image/png", 10), null));
         verifyNoInteractions(s3Service);
         verify(messageRepository, never()).save(any());
+    }
+
+    @Test
+    void captionMentionsAreNotified() throws Exception {
+        when(s3Service.uploadChatImage(any(), anyLong(), anyString(), anyString())).thenReturn("u");
+
+        chatImageService.sendImage(4L, EMAIL, image("image/png", 10), "@everyone look at this");
+
+        verify(notificationService).notifyMentions(group, me, "@everyone look at this");
     }
 }

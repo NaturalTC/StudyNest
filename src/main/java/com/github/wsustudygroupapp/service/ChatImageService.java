@@ -44,19 +44,22 @@ public class ChatImageService {
     private final S3Service s3Service;
     private final GamificationService gamificationService;
     private final SimpMessagingTemplate messagingTemplate;
+    private final NotificationService notificationService;
 
     public ChatImageService(StudyGroupRepository studyGroupRepository,
                             ProfileRepository profileRepository,
                             MessageRepository messageRepository,
                             S3Service s3Service,
                             GamificationService gamificationService,
-                            SimpMessagingTemplate messagingTemplate) {
+                            SimpMessagingTemplate messagingTemplate,
+                            NotificationService notificationService) {
         this.studyGroupRepository = studyGroupRepository;
         this.profileRepository = profileRepository;
         this.messageRepository = messageRepository;
         this.s3Service = s3Service;
         this.gamificationService = gamificationService;
         this.messagingTemplate = messagingTemplate;
+        this.notificationService = notificationService;
     }
 
     public MessageDTO sendImage(Long groupId, String email, MultipartFile file, String caption) throws IOException {
@@ -96,6 +99,12 @@ public class ChatImageService {
         message.setImageUrl(url);
         message.setSentAt(LocalDateTime.now());
         messageRepository.save(message);
+
+        try {
+            notificationService.notifyMentions(group, sender, text);
+        } catch (Exception e) {
+            log.error("Failed to send mention notifications for group {}: {}", groupId, e.getMessage());
+        }
 
         try {
             gamificationService.awardPoints(sender.getId(), 1);

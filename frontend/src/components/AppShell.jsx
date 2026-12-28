@@ -3,7 +3,7 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
   Users, MessagesSquare, CalendarDays, UserRound, Trophy, Bell, Moon, Sun,
   LogOut, KeyRound, CalendarClock, Award, UserPlus, MessageCircle, CalendarX, X,
-  GraduationCap, LayoutDashboard, Globe, ExternalLink, AlarmClock,
+  GraduationCap, LayoutDashboard, Globe, ExternalLink, AlarmClock, AtSign,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useTheme } from '../context/ThemeContext'
@@ -48,6 +48,7 @@ const NOTIF_ICON = {
   MEMBER_JOINED:       UserPlus,
   DIRECT_MESSAGE:      MessageCircle,
   SESSION_REMINDER:    AlarmClock,
+  MENTION:             AtSign,
 }
 
 function formatEventDate(isoStr) {
@@ -106,7 +107,7 @@ function NotificationsMenu({ align = 'left' }) {
   const go = (n) => {
     setOpen(false)
     if (n.type === 'DIRECT_MESSAGE' && n.relatedEntityId) navigate(`/dm/${n.relatedEntityId}`)
-    else if (['MEMBER_JOINED', 'SESSION_SCHEDULED', 'SESSION_RESCHEDULED', 'SESSION_CANCELLED'].includes(n.type) && n.relatedEntityId)
+    else if (['MEMBER_JOINED', 'SESSION_SCHEDULED', 'SESSION_RESCHEDULED', 'SESSION_CANCELLED', 'MENTION'].includes(n.type) && n.relatedEntityId)
       navigate(`/group-chat/${n.relatedEntityId}`)
   }
 

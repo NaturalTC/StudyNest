@@ -7,6 +7,8 @@ import ChatMessage from '../components/ChatMessage'
 import MembersSidebar from '../components/MembersSidebar'
 import ScheduleEventModal from '../components/ScheduleEventModal'
 import GroupThumb from '../components/GroupThumb'
+import MentionPicker from '../components/MentionPicker'
+import { useMentionPicker } from '../lib/mentions'
 import { Spinner } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
 import { useNotifications } from '../context/NotificationContext'
@@ -57,6 +59,7 @@ function GroupChat() {
   const messagesEndRef = useRef(null)
   const inputRef       = useRef(null)
   const emojiRef       = useRef(null)
+  const mentions = useMentionPicker({ members: group?.members, me: profile?.name, value: input, setValue: setInput, inputRef })
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -241,6 +244,7 @@ function GroupChat() {
   }
 
   const handleKeyDown = (e) => {
+    if (mentions.onKeyDown(e)) return
     if (e.key === 'Enter' && !e.shiftKey) {
       handleSendMessage(e)
     }
@@ -249,6 +253,7 @@ function GroupChat() {
   const courseCode   = group?.course?.courseCode ?? ''
   const memberCount  = group?.members?.length ?? 0
   const picByName    = Object.fromEntries((group?.members ?? []).map(m => [m.name, m.profilePicURL]))
+  const memberNames  = (group?.members ?? []).map(m => m.name)
 
   return (
     <AppShell bleed>
@@ -299,6 +304,8 @@ function GroupChat() {
                       avatarSrc={picByName[message.sender]}
                       onMediaLoad={() => messagesEndRef.current?.scrollIntoView({ block: 'end' })}
                       grouped={prev && prev.sender === message.sender && prev.sender !== 'system'}
+                      memberNames={memberNames}
+                      myName={profile?.name}
                     />
                   )
                 })}
@@ -350,6 +357,8 @@ function GroupChat() {
                 {uploading ? <Spinner className="h-4 w-4" /> : <ImagePlus className="h-5 w-5" />}
               </button>
               <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/gif,image/webp" className="hidden" onChange={handlePhotoPicked} />
+              <div className="relative flex min-w-0 flex-1">
+              <MentionPicker {...mentions.picker} />
               <textarea
                 ref={inputRef}
                 rows={1}
@@ -361,12 +370,19 @@ function GroupChat() {
                   const next = e.target.scrollHeight
                   e.target.style.height = `${Math.min(next, 160)}px`
                   e.target.style.overflowY = next > 160 ? 'auto' : 'hidden'
+                  mentions.onInput(e.target)
                 }}
+                onClick={e => mentions.onInput(e.target)}
+                onBlur={mentions.close}
                 onKeyDown={handleKeyDown}
+                aria-controls={mentions.picker.open ? 'mention-picker' : undefined}
+                aria-activedescendant={mentions.picker.open ? `mention-${mentions.picker.options[mentions.picker.activeIndex].key}` : undefined}
+                aria-autocomplete="list"
                 placeholder={connected ? `Message ${group?.name ?? 'your group'}` : 'Connecting to chat…'}
                 disabled={!connected}
                 className="min-h-[2.25rem] min-w-0 flex-1 resize-none overflow-hidden bg-transparent px-1 py-1.5 text-sm text-ink placeholder:text-muted/70 focus:outline-none disabled:opacity-60"
               />
+              </div>
               <button type="submit" disabled={!input.trim() || !connected}
                 className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-action text-white transition-colors hover:bg-action/90 disabled:bg-sunken disabled:text-muted dark:text-owl" aria-label="Send message">
                 <SendHorizontal className="h-4 w-4" />
