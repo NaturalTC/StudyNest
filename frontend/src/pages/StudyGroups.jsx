@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Plus, Search, X, Camera, Users } from 'lucide-react'
 import AppShell from '../components/AppShell'
 import StudyGroupCard from '../components/StudyGroupCard'
@@ -18,7 +19,12 @@ function StudyGroups() {
   const [courses, setCourses]             = useState([])
   const [joinedGroupIds, setJoinedGroupIds] = useState(new Set())
   const [loading, setLoading]             = useState(true)
-  const [search, setSearch]               = useState('')
+  // The top-bar search links here with ?q=; follow it when it changes.
+  const [searchParams] = useSearchParams()
+  const urlQuery = searchParams.get('q') ?? ''
+  const [search, setSearch] = useState(urlQuery)
+  const [seenQuery, setSeenQuery] = useState(urlQuery)
+  if (urlQuery !== seenQuery) { setSeenQuery(urlQuery); setSearch(urlQuery) }
   const [activeFilter, setActiveFilter]   = useState('all')
   const [showCreateModal, setShowCreateModal] = useState(false)
   const [selectedGroup, setSelectedGroup] = useState(null)

@@ -67,7 +67,7 @@ function LoginForm() {
         password: formData.password,
       })
       const profile = await login(res.data.token)
-      navigate(profile ? '/profile' : '/setup-profile')
+      navigate(profile ? '/home' : '/setup-profile')
     } catch (err) {
       const msg = err.response?.data?.message || err.message || 'Something went wrong. Please try again.'
       setError(msg)

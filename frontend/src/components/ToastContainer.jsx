@@ -38,7 +38,7 @@ function Toast({ toast, onDismiss }) {
 export default function ToastContainer({ toasts, onDismiss }) {
   if (toasts.length === 0) return null
   return (
-    <div className="pointer-events-none fixed bottom-20 right-4 z-[100] flex flex-col gap-2 lg:bottom-6 lg:right-6" aria-live="polite">
+    <div className="pointer-events-none fixed bottom-20 right-4 z-[100] flex flex-col gap-2 md:bottom-6 md:right-6" aria-live="polite">
       {toasts.map(toast => (
         <div key={toast.id} className="pointer-events-auto">
           <Toast toast={toast} onDismiss={onDismiss} />
